@@ -68,7 +68,7 @@ class HomeDailyTask(BaseGameTask):
         return self.config.get(key, declared_default)
 
     def _find_levelup_popup(self, frame):
-        """在徽章下沿的标注位置匹配浮雕轮廓，允许不同等级的金属配色。"""
+        """以经验条缎带的左折角识别升级弹窗，避开与收获页共用的变色徽章。"""
         name = self.get_feature_by_resolution(FeatureList.home_levelup_popup)
         templates = self.executor.feature_set
         feature = templates.get_feature_by_name(frame, name)
@@ -77,39 +77,41 @@ class HomeDailyTask(BaseGameTask):
         return self.find_one(
             name,
             frame=frame,
-            box=templates.get_box_by_name(frame, name).scale(1.2),
+            box=templates.get_box_by_name(frame, name).scale(1.5),
             template=local_contrast_map(feature.mat),
             frame_processor=local_contrast_map,
-            threshold=0.60,
+            threshold=0.70,
         )
 
     def claim(self):
-        self.ui_ensure(page_home)
+        if not self._find_levelup_popup(self.next_frame()):
+            self.ui_ensure(page_home)
 
-        time = self.active_time()
+        idle_since = None
         for frame in self.loop(10):
-            if box := self.find_one(FeatureList.home_claim_cross):
-                self.click(box)
-                self.sleep(0.1)
-                time = self.active_time()
+            if frame is None:
+                idle_since = None
                 continue
+
             if self._find_levelup_popup(frame):
-                self.click(self.safe_box)
+                target = self.safe_box
+            else:
+                target = (
+                    self.find_one(FeatureList.home_claim_cross, frame=frame)
+                    or self.find_one(FeatureList.home_building_claim, frame=frame)
+                    or self.find_one(FeatureList.home_ranch_claim, frame=frame)
+                )
+            if target:
+                self.click(target)
                 self.sleep(0.1)
-                time = self.active_time()
-                continue
-            if box := self.find_one(FeatureList.home_building_claim):
-                self.click(box)
-                self.sleep(0.1)
-                time = self.active_time()
-                continue
-            if box := self.find_one(FeatureList.home_ranch_claim):
-                self.click(box)
-                self.sleep(0.1)
-                time = self.active_time()
-                continue
-            if self.active_time() - time > 1:
-                break
+                idle_since = None
+            elif not self.find_one(FeatureList.home_kibo_manage, frame=frame):
+                # 收获过场中可能还会出现升级弹窗，只在回到家园后计空闲时间。
+                idle_since = None
+            elif idle_since is None:
+                idle_since = self.active_time()
+            elif self.active_time() - idle_since >= 1:
+                return
 
     def make_food(self):
         self.ui_ensure(page_home_building_pot)
