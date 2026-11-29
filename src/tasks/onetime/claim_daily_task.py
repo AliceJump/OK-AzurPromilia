@@ -8,8 +8,7 @@ from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
 from src.data.feature_list import FeatureList
 from src.data.page import (
-    page_active_daily,
-    page_active_weekly,
+    page_active,
     page_big_month_card,
     page_mail,
     page_main,
@@ -107,6 +106,9 @@ class ClaimDailyTask(BaseGameTask):
 
         end_flag = False
         for _ in self.loop(time_out=5, raise_if_time_out=False):
+            if self.find_one(FeatureList.mail_claimed_popup):
+                end_flag = True
+                continue
             if box := self.find_one(FeatureList.mail_button_claim_all, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=False)):
                 if end_flag:
                     break
@@ -122,6 +124,7 @@ class ClaimDailyTask(BaseGameTask):
                 end_flag = True
                 self.sleep(0.1)
                 continue
+
         if not end_flag:
             logging.getLogger(__name__).warning("邮件领取未确认完成，继续执行后续任务")
 
@@ -217,86 +220,93 @@ class ClaimDailyTask(BaseGameTask):
             # 商品详情未出现可领按钮时关闭弹窗。
             self.send_key("esc")
 
-        shop_frames = 0
+        stable_time = self.active_time()
         for frame in self.loop():
             if self.handle_claim_popup():
-                shop_frames = 0
                 self.sleep(0.1)
             elif self.find_one(FeatureList.shop_check, frame=frame):
-                shop_frames += 1
-                if shop_frames >= 5:
+                if self.active_time() - stable_time >= 1:
                     return
-            else:
-                shop_frames = 0
+                continue
+            stable_time = self.active_time()
 
     def claim_active(self):
-        self.ui_ensure(page_active_daily)
-        frame_count = 0
+        self.ui_ensure(page_active)
+        for _ in self.loop():
+            if not self.find_one(FeatureList.active_daily_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)):
+                self.click(self.box_of_screen(0.4104, 0.0296, 0.4500, 0.0537))
+                self.sleep(0.1)
+            else:
+                break
+        stable_time = self.active_time()
         for _ in self.loop():
             if box := self.find_one(
                 FeatureList.active_daily_claim_task,
                 box=self.box_of_screen(0.89, 0.14, 0.92, 0.83),
             ):
-                frame_count = 0
                 self.click(box)
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if box := self.find_one(
                 FeatureList.active_daily_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
                 box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148)
             ):
-                frame_count = 0
                 self.click(box)
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if self.handle_claim_popup():
-                frame_count = 0
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if self.find_one(FeatureList.active_daily_check) and not self.find_one(
                 FeatureList.active_daily_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
             ):
-                frame_count += 1
-                if frame_count >= 5:
+                if self.active_time() - stable_time >= 1:
                     break
             else:
-                frame_count = 0
+                stable_time = self.active_time()
 
-        self.ui_ensure(page_active_weekly)
-        frame_count = 0
+        for _ in self.loop():
+            if not self.find_one(FeatureList.active_weekly_check, mask_function=make_hsv_isolator(HSVRange.WHITE, invert=True)):
+                self.click(self.box_of_screen(0.5500, 0.0315, 0.5891, 0.0537))
+                self.sleep(0.1)
+            else:
+                break
+        stable_time = self.active_time()
         for _ in self.loop():
             if box := self.find_one(
                 FeatureList.active_weekly_claim_task,
                 box=self.box_of_screen(0.89, 0.14, 0.92, 0.83),
             ):
-                frame_count = 0
                 self.click(box)
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if box := self.find_one(
                 FeatureList.active_weekly_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
                 box=self.box_of_screen(0.4224, 0.8843, 0.8802, 0.9148)
             ):
-                frame_count = 0
                 self.click(box)
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if self.handle_claim_popup():
-                frame_count = 0
                 self.sleep(0.1)
+                stable_time = self.active_time()
                 continue
             if self.find_one(FeatureList.active_weekly_check) and not self.find_one(
                 FeatureList.active_weekly_exclamation_mark,
                 mask_function=active_exclamation_mark_mask,
             ):
-                frame_count += 1
-                if frame_count >= 5:
+                if self.active_time() - stable_time >= 1:
                     break
             else:
-                frame_count = 0
+                stable_time = self.active_time()
 
     def claim_big_month_card(self):
         self.ui_ensure(page_big_month_card)

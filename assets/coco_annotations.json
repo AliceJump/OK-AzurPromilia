@@ -517,6 +517,19 @@
     {
       "id": 39,
       "image_id": 1,
+      "category_id": 64,
+      "bbox": [
+        1087,
+        562,
+        12,
+        17
+      ],
+      "area": 204,
+      "iscrowd": 0
+    },
+    {
+      "id": 40,
+      "image_id": 1,
       "category_id": 40,
       "bbox": [
         45,
@@ -528,7 +541,7 @@
       "iscrowd": 0
     },
     {
-      "id": 40,
+      "id": 41,
       "image_id": 1,
       "category_id": 41,
       "bbox": [
@@ -541,7 +554,7 @@
       "iscrowd": 0
     },
     {
-      "id": 41,
+      "id": 42,
       "image_id": 1,
       "category_id": 42,
       "bbox": [
@@ -554,7 +567,7 @@
       "iscrowd": 0
     },
     {
-      "id": 42,
+      "id": 43,
       "image_id": 1,
       "category_id": 62,
       "bbox": [
@@ -567,7 +580,7 @@
       "iscrowd": 0
     },
     {
-      "id": 43,
+      "id": 44,
       "image_id": 1,
       "category_id": 15,
       "bbox": [
@@ -580,7 +593,7 @@
       "iscrowd": 0
     },
     {
-      "id": 44,
+      "id": 45,
       "image_id": 1,
       "category_id": 26,
       "bbox": [
@@ -593,7 +606,7 @@
       "iscrowd": 0
     },
     {
-      "id": 45,
+      "id": 46,
       "image_id": 1,
       "category_id": 63,
       "bbox": [
@@ -606,7 +619,20 @@
       "iscrowd": 0
     },
     {
-      "id": 46,
+      "id": 47,
+      "image_id": 1,
+      "category_id": 66,
+      "bbox": [
+        914,
+        104,
+        96,
+        17
+      ],
+      "area": 1632,
+      "iscrowd": 0
+    },
+    {
+      "id": 48,
       "image_id": 2,
       "category_id": 33,
       "bbox": [
@@ -619,7 +645,7 @@
       "iscrowd": 0
     },
     {
-      "id": 47,
+      "id": 49,
       "image_id": 2,
       "category_id": 35,
       "bbox": [
@@ -632,7 +658,7 @@
       "iscrowd": 0
     },
     {
-      "id": 48,
+      "id": 50,
       "image_id": 2,
       "category_id": 39,
       "bbox": [
@@ -645,7 +671,7 @@
       "iscrowd": 0
     },
     {
-      "id": 49,
+      "id": 51,
       "image_id": 2,
       "category_id": 46,
       "bbox": [
@@ -658,7 +684,7 @@
       "iscrowd": 0
     },
     {
-      "id": 50,
+      "id": 52,
       "image_id": 2,
       "category_id": 48,
       "bbox": [
@@ -671,7 +697,7 @@
       "iscrowd": 0
     },
     {
-      "id": 51,
+      "id": 53,
       "image_id": 2,
       "category_id": 50,
       "bbox": [
@@ -684,7 +710,7 @@
       "iscrowd": 0
     },
     {
-      "id": 52,
+      "id": 54,
       "image_id": 2,
       "category_id": 54,
       "bbox": [
@@ -697,7 +723,7 @@
       "iscrowd": 0
     },
     {
-      "id": 53,
+      "id": 55,
       "image_id": 2,
       "category_id": 56,
       "bbox": [
@@ -710,7 +736,20 @@
       "iscrowd": 0
     },
     {
-      "id": 54,
+      "id": 56,
+      "image_id": 2,
+      "category_id": 65,
+      "bbox": [
+        247,
+        961,
+        62,
+        67
+      ],
+      "area": 4154,
+      "iscrowd": 0
+    },
+    {
+      "id": 57,
       "image_id": 3,
       "category_id": 60,
       "bbox": [
@@ -723,7 +762,7 @@
       "iscrowd": 0
     },
     {
-      "id": 55,
+      "id": 58,
       "image_id": 3,
       "category_id": 16,
       "bbox": [
@@ -736,7 +775,7 @@
       "iscrowd": 0
     },
     {
-      "id": 56,
+      "id": 59,
       "image_id": 3,
       "category_id": 18,
       "bbox": [
@@ -749,7 +788,7 @@
       "iscrowd": 0
     },
     {
-      "id": 57,
+      "id": 60,
       "image_id": 3,
       "category_id": 21,
       "bbox": [
@@ -759,19 +798,6 @@
         73
       ],
       "area": 6132,
-      "iscrowd": 0
-    },
-    {
-      "id": 58,
-      "image_id": 1,
-      "category_id": 64,
-      "bbox": [
-        1087,
-        562,
-        12,
-        17
-      ],
-      "area": 204,
       "iscrowd": 0
     }
   ],
@@ -1058,6 +1084,16 @@
     {
       "id": 64,
       "name": "interact_collect_key",
+      "supercategory": ""
+    },
+    {
+      "id": 65,
+      "name": "active_check",
+      "supercategory": ""
+    },
+    {
+      "id": 66,
+      "name": "mail_claimed_popup",
       "supercategory": ""
     }
   ]

@@ -287,6 +287,18 @@
       "file_name": "screenshot_20261127_221128.png",
       "width": 1920,
       "height": 1080
+    },
+    {
+      "id": 65,
+      "file_name": "screenshot_20261129_171645.png",
+      "width": 1920,
+      "height": 1080
+    },
+    {
+      "id": 66,
+      "file_name": "screenshot_20261129_173024.png",
+      "width": 1920,
+      "height": 1080
     }
   ],
   "annotations": [
@@ -538,19 +550,6 @@
       "iscrowd": 0
     },
     {
-      "id": 21,
-      "image_id": 48,
-      "category_id": 45,
-      "bbox": [
-        909,
-        42,
-        39,
-        26
-      ],
-      "area": 1014,
-      "iscrowd": 0
-    },
-    {
       "id": 23,
       "image_id": 28,
       "category_id": 20,
@@ -743,32 +742,6 @@
         19
       ],
       "area": 456,
-      "iscrowd": 0
-    },
-    {
-      "id": 51,
-      "image_id": 48,
-      "category_id": 47,
-      "bbox": [
-        1754,
-        190,
-        11,
-        43
-      ],
-      "area": 473,
-      "iscrowd": 0
-    },
-    {
-      "id": 52,
-      "image_id": 48,
-      "category_id": 49,
-      "bbox": [
-        926,
-        27,
-        9,
-        10
-      ],
-      "area": 90,
       "iscrowd": 0
     },
     {
@@ -1042,6 +1015,71 @@
         17
       ],
       "area": 204,
+      "iscrowd": 0
+    },
+    {
+      "id": 93,
+      "image_id": 48,
+      "category_id": 45,
+      "bbox": [
+        909,
+        42,
+        39,
+        26
+      ],
+      "area": 1014,
+      "iscrowd": 0
+    },
+    {
+      "id": 94,
+      "image_id": 48,
+      "category_id": 47,
+      "bbox": [
+        1754,
+        190,
+        11,
+        43
+      ],
+      "area": 473,
+      "iscrowd": 0
+    },
+    {
+      "id": 95,
+      "image_id": 48,
+      "category_id": 49,
+      "bbox": [
+        926,
+        27,
+        9,
+        10
+      ],
+      "area": 90,
+      "iscrowd": 0
+    },
+    {
+      "id": 96,
+      "image_id": 65,
+      "category_id": 65,
+      "bbox": [
+        247,
+        961,
+        62,
+        67
+      ],
+      "area": 4154,
+      "iscrowd": 0
+    },
+    {
+      "id": 97,
+      "image_id": 66,
+      "category_id": 66,
+      "bbox": [
+        914,
+        104,
+        96,
+        17
+      ],
+      "area": 1632,
       "iscrowd": 0
     }
   ],
@@ -1328,6 +1366,16 @@
     {
       "id": 64,
       "name": "interact_collect_key",
+      "supercategory": ""
+    },
+    {
+      "id": 65,
+      "name": "active_check",
+      "supercategory": ""
+    },
+    {
+      "id": 66,
+      "name": "mail_claimed_popup",
       "supercategory": ""
     }
   ]

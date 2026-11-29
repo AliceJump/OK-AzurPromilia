@@ -276,12 +276,8 @@ page_shop = Page(FeatureList.shop_check, check_kwargs={'mask_function': make_hsv
 page_main.link(_send_key('f6'), page_shop, _send_key('esc'))
 
 # active
-page_active_daily = Page(FeatureList.active_daily_check, check_kwargs={'mask_function': make_hsv_isolator(HSVRange.WHITE, invert=True)})
-page_active_weekly = Page(FeatureList.active_weekly_check, check_kwargs={'mask_function': make_hsv_isolator(HSVRange.WHITE, invert=True)})
-page_main.link(_send_key('f5'), page_active_daily, _send_key('esc'))
-page_active_weekly.link(_send_key('esc'), page_main)
-page_active_daily.link(_click_box(0.5500, 0.0315, 0.5891, 0.0537), page_active_weekly)
-page_active_weekly.link(_click_box(0.4104, 0.0296, 0.4500, 0.0537), page_active_daily)
+page_active = Page(FeatureList.active_check)
+page_main.link(_send_key('f5'), page_active, _send_key('esc'))
 
 # big_month_card
 # 中日文页签的图标横坐标不同；每个标记围绕自己的标注位置搜索。
