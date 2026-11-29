@@ -100,6 +100,21 @@ class RuntimeMixin:
 
     # ── 坐标 / 窗口 ────────────────────────────────────
 
+    def can_input_in_foreground(self, hwnd: int | None) -> bool:
+        """任务可运行，且当前捕获的游戏窗口仍是指定的前台窗口。"""
+        executor = self.executor
+        return (
+            bool(hwnd)
+            and self.enabled
+            and not self.paused
+            and not executor.paused
+            and executor.exclusive_owner is None
+            and not executor.exit_event.is_set()
+            and executor.interaction is not None
+            and getattr(self.hwnd, "hwnd", None) == hwnd
+            and win32gui.GetForegroundWindow() == hwnd
+        )
+
     def normalize_pos(self, pos):
         """
         将归一化坐标转换为当前窗口坐标。

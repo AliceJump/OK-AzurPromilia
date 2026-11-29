@@ -8,7 +8,7 @@ from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 from src.core.base_mixin.runtime_mixin import RuntimeMixin
 from src.core.base_mixin.ui_mixin import UIMixin
-from src.core.config_migration import migrate_config_file_keys, migrate_config_values
+from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
 from src.core.game_window import find_game_hwnd
 from src.data.feature_list import FeatureList
 from src.data.page import PageNotFoundError, page_main
@@ -44,6 +44,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
     新项目从本类派生一次性任务；触发式任务继承
     ``BaseGameTask, TriggerTask``。
     """
+
+    previous_trigger_config: str | None = None
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -219,6 +221,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         先做纯键名复制（config_key_migrations），再做值转换（config_value_migrations），
         确保旧格式值（如布尔开关）在复制后仍能被正确转换为新格式（如列表）。
         """
+        if self.previous_trigger_config:
+            migrate_trigger_task_config(type(self).__name__, self.previous_trigger_config)
         key_migrations = {}
         value_migrations = {}
         for klass in type(self).__mro__:

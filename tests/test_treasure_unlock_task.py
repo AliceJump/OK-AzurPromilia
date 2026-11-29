@@ -5,6 +5,7 @@
 """
 
 import unittest
+from unittest.mock import MagicMock
 
 import cv2
 import numpy as np
@@ -12,7 +13,7 @@ from ok import Box
 
 from src.data.feature_list import FeatureList
 from src.image.treasure_band_detector import TreasureBandDetector
-from src.tasks.onetime.treasure_unlock_task import TreasureUnlockTask
+from src.tasks.trigger.treasure_unlock_task import TreasureUnlockTask
 
 FRAME_WIDTH, FRAME_HEIGHT = 1920, 1080
 ROI = Box(1305, 251, 43, 589)
@@ -42,7 +43,7 @@ class FakeGame:
 
     def __init__(self, bands=None):
         self.bands = list(bands if bands is not None else BANDS)
-        self.key_center_y = None
+        self.key_center_y = 500  # 初始钥匙位于两条带之间
         self.has_treasure = True
         self.clicks: list[int] = []
         self.remove_on_click = True
@@ -68,27 +69,12 @@ class TaskHarness:
         self.now = 0.0
         self.logs: list[str] = []
 
-        task = TreasureUnlockTask.__new__(TreasureUnlockTask)
-        task.config = {
-            "_校准稳定帧数": 5,
-            "_校准位置容差": 3,
-            "_校准超时(秒)": 8.0,
-            "_消失确认时长(秒)": 0.35,
-            "_消失确认超时(秒)": 3.0,
-            "_条带存在阈值": 0.15,
-            "_完成确认时长(秒)": 2.5,
-            "_点击重试上限": 3,
-            "_钥匙丢失超时(秒)": 3.0,
-            "_单次运行时长上限(秒)": 25.0,
-            "_检测间隔(秒)": 0.08,
-            "画调试框": False,
-        }
-        task.config.update(config_overrides)
-
-        task._detector_cache = None
-        task._roi_cache = None
-        task._key_box_cache = None
-        task._reset()
+        executor = MagicMock()
+        executor.device_manager.hwnd_window.hwnd = 42
+        executor.nullable_frame.side_effect = game.frame
+        task = TreasureUnlockTask(executor, MagicMock())
+        task.config = {**task.default_config, "画调试框": False, **config_overrides}
+        task.can_input_in_foreground = lambda hwnd: hwnd == 42
 
         task.log_info = lambda message, notify=False: self.logs.append(str(message))
         task.log_warning = lambda message, notify=False: self.logs.append(str(message))
@@ -136,7 +122,7 @@ class TaskHarness:
 
     def step(self, times=1):
         for _ in range(times):
-            self.task._step(self.game.frame())
+            self.task._step(self.game.frame(), 42)
             self._advance(0.08)
 
     def run_once(self):
@@ -237,6 +223,7 @@ class TestUnlocking(unittest.TestCase):
         self.assertEqual(self.h.task._state, TreasureUnlockTask.UNLOCKING)
 
     def test_no_key_does_not_click(self):
+        self.game.key_center_y = None
         self.h.step()
         self.assertEqual(self.game.clicks, [])
 
@@ -369,14 +356,14 @@ class TestPresenceAgainstOcclusion(unittest.TestCase):
 
 
 class TestRunLoop(unittest.TestCase):
-    """每次手动启动都要从当前宝箱重新校准。"""
+    """每次触发都从当前宝箱重新校准。"""
 
     def test_run_returns_immediately_without_treasure(self):
         game = FakeGame()
         game.has_treasure = False
         h = TaskHarness(game)
-        h.task._state = TreasureUnlockTask.UNLOCKING
         h.run_once()
+        self.assertEqual(h.now, 0)
         self.assertEqual(h.task._state, TreasureUnlockTask.WAIT_TREASURE)
         self.assertEqual(game.clicks, [])
 

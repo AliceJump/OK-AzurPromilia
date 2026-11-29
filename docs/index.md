@@ -11,14 +11,15 @@
   - **家园日常 (`HomeDailyTask`)**：支持家园烹饪制作、牧场作物收获等家园流程。
   - **每日委托 (`CommissionDailyTask`)**：日常委托接取与提交。
   - **每日收菜 (`ClaimDailyTask`)**：自动领取每日活跃、周常活跃、战令与大月卡奖励。
-- **手动启动的小游戏 (`src/tasks/onetime/`)**：
-  - **自动祖赞卡之梯 (`AutoJengaTask`)**：根据八字摆动轨迹拟合与碰撞面积判定，实现全自动高分放置。
-  - **自动花瓣音游 (`AutoRhythmTask`)**：高精度滚动速度拟合与输入时序预测，支持多轨、长按与双键连击。
-  - **宝箱开锁辅助 (`TreasureUnlockTask`)**：高精度颜色带连通域检测与自动对齐开锁。
-- **触发式辅助任务 (`src/tasks/trigger/`)**：
+- **触发任务 (`src/tasks/trigger/`)**
+  - **自动祖赞卡之梯 (`AutoJengaTask`)** 开启后，在前台进入祖赞卡之梯，任务会跟踪图腾摆动并自动放置。
+  - **自动音游 (`AutoRhythmTask`)** 开启后，在前台进入花瓣音游，任务会自动演奏当前曲目，支持长按和双键连击。
+  - **宝箱开锁 (`TreasureUnlockTask`)** 开启后，在前台进入开锁界面，任务会校准颜色条带，在钥匙对齐时点击开锁。
   - **自动冲刺 (`AutoSprintTask`)** 在游戏前台按住任一 Shift 半秒后开始冲刺，松开即停。可选 1–3 人，默认 3 人。单人连续冲刺，多人从 1 号位开始按队伍顺序轮换。
   - **自动跳过剧情 (`SkipDialogTask`)**：基于中央文本带特征的快速跳过与确认。
   - **星结契约辅助 (`StarLinkAssistTask`)**：屏幕中心准心光圈圆弧拟合与自动命中。
+
+升级时，三个小游戏优先沿用原触发开关的状态和参数。如果只有旧的一次性任务配置，会沿用其中的参数，开关默认关闭。
 
 ## 快速导航
 
@@ -43,8 +44,8 @@
 │   │   ├── game_window.py      按 exe + 窗口类名定位游戏窗口
 │   │   └── sequence_parser.py  逗号分隔配置串解析
 │   ├── tasks/
-│   │   ├── onetime/            一次性业务任务（Daily、HomeDaily、CommissionDaily、ClaimDaily、AutoJenga、AutoRhythm、TreasureUnlock）
-│   │   ├── trigger/            触发式任务（AutoSprint、SkipDialog、StarLink）
+│   │   ├── onetime/            一次性业务任务（Daily、HomeDaily、CommissionDaily、ClaimDaily）
+│   │   ├── trigger/            前台小游戏接管、自动冲刺、跳剧情等触发任务
 │   │   ├── test/               调试与测试任务（Screenshot、Interaction、TreasureBand、UINavigate）
 │   │   ├── daily/              多步骤任务编排与汇总（DailyFeature、步骤统计）
 │   │   └── account/            账号作用域配置存储

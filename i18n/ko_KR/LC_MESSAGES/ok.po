@@ -109,8 +109,13 @@ msgstr ""
 msgid "宝箱开锁"
 msgstr "보물상자 잠금 해제"
 
-msgid "进入开锁界面后启动任务，自动校准颜色条带并开锁。"
-msgstr "잠금 해제 화면에서 작업을 시작하면 색상 띠를 보정하고 보물상자를 엽니다."
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "检测到开锁界面时，自动校准颜色条带并开锁。"
+msgstr "잠금 해제 화면을 감지하면 색상 띠의 위치를 보정하고 보물상자를 엽니다."
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "画调试框"
+msgstr "디버그 상자 표시"
 
 msgid "家园每日"
 msgstr "홈 데일리"
@@ -121,19 +126,19 @@ msgstr "홈 데일리 작업 완료"
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "홈 데일리 실행: 수확, 요리, 먹이 주기"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "自动祖赞卡之梯"
 msgstr "주잔카의 사다리 자동 진행"
 
-#: src/tasks/onetime/auto_jenga_task.py
-msgid "进入祖赞卡之梯后启动任务，自动放置图腾。"
-msgstr "주잔카의 사다리에 입장한 뒤 작업을 시작하면 토템을 자동으로 배치합니다."
+#: src/tasks/trigger/auto_jenga_task.py
+msgid "检测到祖赞卡之梯界面自动完成。"
+msgstr "주잔카의 사다리 화면을 감지하면 자동으로 진행합니다."
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
 msgstr "토템 위치 맞추는 중"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "祖赞卡之梯辅助已停止"
 msgstr "주잔카의 사다리 보조 중지됨"
 
@@ -149,12 +154,17 @@ msgstr "의뢰 데일리"
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
 msgstr "의뢰 데일리 실행: 체력을 소모하여 선택한 일일 의뢰를 반복 (자동 전투를 먼저 해제해야 함)"
 
-msgid "进入音游后启动任务，自动演奏当前曲目。"
-msgstr "리듬 게임에 입장한 뒤 작업을 시작하면 현재 곡을 자동으로 연주합니다."
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "自动音游"
+msgstr "리듬 게임 자동 연주"
 
-#: src/tasks/trigger/minigame_tasks.py
-msgid "开启后，手动进入对应小游戏即可自动接管。"
-msgstr "켜고 해당 미니게임에 직접 들어가면 자동으로 플레이합니다."
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "检测到音游界面时，自动演奏当前曲目。"
+msgstr "리듬 게임 화면을 감지하면 현재 곡을 자동으로 연주합니다."
+
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "输入延迟 (ms)"
+msgstr "입력 지연 (ms)"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"

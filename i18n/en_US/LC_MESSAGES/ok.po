@@ -113,10 +113,15 @@ msgstr ""
 msgid "宝箱开锁"
 msgstr "Treasure Unlock"
 
-msgid "进入开锁界面后启动任务，自动校准颜色条带并开锁。"
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "检测到开锁界面时，自动校准颜色条带并开锁。"
 msgstr ""
-"Start the task on the lock screen to calibrate the color bands and unlock "
-"the chest."
+"Calibrates the color bands and unlocks the chest when the lockpicking screen"
+" appears."
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "画调试框"
+msgstr "Show debug boxes"
 
 msgid "家园每日"
 msgstr "Home Daily"
@@ -127,19 +132,19 @@ msgstr "Complete home daily tasks"
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "Run home daily: harvest crops, cook, and feed"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "自动祖赞卡之梯"
 msgstr "Auto Zuzanka’s Ladder"
 
-#: src/tasks/onetime/auto_jenga_task.py
-msgid "进入祖赞卡之梯后启动任务，自动放置图腾。"
-msgstr "Start the task in Zuzanka’s Ladder to place totems automatically."
+#: src/tasks/trigger/auto_jenga_task.py
+msgid "检测到祖赞卡之梯界面自动完成。"
+msgstr "Automatically play when the Zuzanka’s Ladder interface appears."
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
 msgstr "Aligning the totem"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "祖赞卡之梯辅助已停止"
 msgstr "Zuzanka’s Ladder assistance stopped"
 
@@ -158,13 +163,17 @@ msgstr ""
 "Run commission daily: spend power to farm the selected daily commission "
 "(auto-combat must be unlocked first)"
 
-msgid "进入音游后启动任务，自动演奏当前曲目。"
-msgstr ""
-"Start the task in the rhythm game to play the current song automatically."
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "自动音游"
+msgstr "Auto Rhythm Game"
 
-#: src/tasks/trigger/minigame_tasks.py
-msgid "开启后，手动进入对应小游戏即可自动接管。"
-msgstr "Enable this and enter the minigame manually to let the script take over."
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "检测到音游界面时，自动演奏当前曲目。"
+msgstr "Plays the current song when the rhythm game appears."
+
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "输入延迟 (ms)"
+msgstr "Input latency (ms)"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"

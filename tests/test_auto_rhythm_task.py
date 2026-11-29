@@ -11,7 +11,7 @@ import numpy as np
 
 from src.config import config
 from src.image.rhythm_detector import RhythmDetector, RhythmNote
-from src.tasks.onetime.auto_rhythm_task import AutoRhythmTask, RhythmPlayer
+from src.tasks.trigger.auto_rhythm_task import AutoRhythmTask, RhythmPlayer
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rhythm"
 
@@ -23,6 +23,9 @@ def note(x, color="blue", length=0):
 def task_harness():
     executor, app = MagicMock(), MagicMock()
     app.tr.side_effect = lambda text: text
+    executor.exclusive_owner = None
+    executor.device_manager.hwnd_window.hwnd = 123
+    executor.nullable_frame.return_value = cv2.imread(str(FIXTURES / "blue_red.png"))
     executor.paused = False
     executor.exit_event = threading.Event()
     task = AutoRhythmTask(executor, app)
@@ -563,12 +566,15 @@ class TestRhythmTiming(unittest.TestCase):
 
 
 class TestRhythmTaskLifecycle(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("win32gui.GetForegroundWindow", return_value=123))
+
     def test_retrigger_only_releases_the_new_notes_keys(self):
         task = task_harness()
-        task._set_keys(("a", "d"))
+        task._set_keys(123, ("a", "d"))
         task.executor.interaction.reset_mock()
-        with patch("src.tasks.onetime.auto_rhythm_task.time.sleep"):
-            task._set_keys(("a", "d"), retrigger=("d",))
+        with patch("src.tasks.trigger.auto_rhythm_task.time.sleep"):
+            task._set_keys(123, ("a", "d"), retrigger=("d",))
         calls = [(call[0], call.args[0]) for call in task.executor.interaction.mock_calls]
         self.assertEqual(calls, [("send_key_up", "d"), ("send_key_down", "d")])
         self.assertEqual(task._held_keys, {"a", "d"})
@@ -597,7 +603,6 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
                     return False
 
                 task.next_frame = MagicMock(side_effect=capture)
-                task.get_game_hwnd = lambda: 123
                 task._rhythm_detector = MagicMock()
                 task._rhythm_detector.is_active.return_value = True
                 task._rhythm_detector.track_band.return_value = np.zeros((3, 3, 3), dtype=np.uint8)
@@ -607,11 +612,10 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
                 player.next_deadline.side_effect = [10.24, float("inf")]
                 with (
                     patch(
-                        "src.tasks.onetime.auto_rhythm_task.time.perf_counter", side_effect=lambda clock=clock: clock[0]
+                        "src.tasks.trigger.auto_rhythm_task.time.perf_counter", side_effect=lambda clock=clock: clock[0]
                     ),
-                    patch("src.tasks.onetime.auto_rhythm_task.win32gui.GetForegroundWindow", return_value=123),
-                    patch("src.tasks.onetime.auto_rhythm_task.threading.Thread"),
-                    patch("src.tasks.onetime.auto_rhythm_task.RhythmPlayer", return_value=player),
+                    patch("src.tasks.trigger.auto_rhythm_task.threading.Thread"),
+                    patch("src.tasks.trigger.auto_rhythm_task.RhythmPlayer", return_value=player),
                     patch.object(task._cancel, "wait", side_effect=wait),
                     self.assertRaisesRegex(RuntimeError, "capture complete"),
                 ):
@@ -626,31 +630,31 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
     def test_construct_and_registered(self):
         task = task_harness()
         self.assertEqual(task.name, "自动音游")
-        self.assertIn(["src.tasks.onetime.auto_rhythm_task", "AutoRhythmTask"], config["onetime_tasks"])
+        self.assertIn(["src.tasks.trigger.auto_rhythm_task", "AutoRhythmTask"], config["trigger_tasks"])
 
     def test_double_down_before_either_up_and_disable_cleanup(self):
         task = task_harness()
         interaction = task.executor.interaction
-        task._set_keys(("a", "d"), retrigger=True)
+        task._set_keys(123, ("a", "d"), retrigger=True)
         task.disable()
         actions = [(call[0], call.args[0]) for call in interaction.mock_calls]
         self.assertEqual(actions[:2], [("send_key_down", "a"), ("send_key_down", "d")])
         self.assertEqual(set(actions[2:]), {("send_key_up", "a"), ("send_key_up", "d")})
         self.assertFalse(task._held_keys)
-        task._set_keys(("a",))
+        task._set_keys(123, ("a",))
         self.assertEqual(len(interaction.mock_calls), 4)
 
     def test_watchdog_releases_on_pause_focus_loss_stop_and_capture_stall(self):
         for reason in ("pause", "focus", "stop", "stall"):
             with self.subTest(reason=reason):
                 task = task_harness()
-                task._set_keys(("a", "d"))
+                task._set_keys(123, ("a", "d"))
                 task._last_frame_at = time.perf_counter() - (1 if reason == "stall" else 0)
                 task.executor.paused = reason == "pause"
                 if reason == "stop":
                     task.executor.exit_event.set()
                 with patch(
-                    "src.tasks.onetime.auto_rhythm_task.win32gui.GetForegroundWindow",
+                    "win32gui.GetForegroundWindow",
                     return_value=0 if reason == "focus" else 123,
                 ):
                     task._watch_input(threading.Event(), 123)
@@ -661,24 +665,22 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
         task = task_harness()
         frame = cv2.imread(str(FIXTURES / "blue_red.png"))
         task.next_frame = MagicMock(side_effect=[frame, RuntimeError("capture failed")])
-        task.get_game_hwnd = lambda: 123
         player = MagicMock()
         player.next_deadline.return_value = float("inf")
         player.update.return_value = (("a", "d"), note(587, "purple"))
         with (
-            patch("src.tasks.onetime.auto_rhythm_task.win32gui.GetForegroundWindow", return_value=123),
-            patch("src.tasks.onetime.auto_rhythm_task.RhythmPlayer", return_value=player),
+            patch("src.tasks.trigger.auto_rhythm_task.RhythmPlayer", return_value=player),
             self.assertRaisesRegex(RuntimeError, "capture failed"),
         ):
             task.run()
         self.assertFalse(task._held_keys)
         self.assertEqual(task.executor.interaction.send_key_up.call_count, 2)
 
-    @patch("src.tasks.onetime.auto_rhythm_task.time.sleep")
+    @patch("src.tasks.trigger.auto_rhythm_task.time.sleep")
     def test_retrigger_sleeps_between_up_and_down(self, mock_sleep):
         task = task_harness()
         task._held_keys = {"d"}
-        task._set_keys(("d",), retrigger=True)
+        task._set_keys(123, ("d",), retrigger=True)
         mock_sleep.assert_called_once_with(0.015)
         calls = [(call[0], call.args[0]) for call in task.executor.interaction.mock_calls]
         self.assertEqual(calls, [("send_key_up", "d"), ("send_key_down", "d")])
@@ -686,8 +688,8 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
     def test_cancel_during_retrigger_does_not_press_again(self):
         task = task_harness()
         task._held_keys = {"d"}
-        with patch("src.tasks.onetime.auto_rhythm_task.time.sleep", side_effect=lambda _: task._cancel.set()):
-            task._set_keys(("d",), retrigger=True)
+        with patch("src.tasks.trigger.auto_rhythm_task.time.sleep", side_effect=lambda _: task._cancel.set()):
+            task._set_keys(123, ("d",), retrigger=True)
         task.executor.interaction.send_key_down.assert_not_called()
         self.assertFalse(task._held_keys)
 

@@ -6,9 +6,10 @@ import time
 from dataclasses import dataclass, field, replace
 
 import numpy as np
-import win32gui
+from ok import CaptureException, TriggerTask
 
 from src.core.base_game_task import BaseGameTask
+from src.core.game_window import matches_window_sample
 from src.icons import Icons
 from src.image.rhythm_detector import JUDGE_X, RhythmDetector, RhythmNote
 
@@ -287,18 +288,21 @@ class RhythmPlayer:
         return self.held, hit
 
 
-class AutoRhythmTask(BaseGameTask):
+class AutoRhythmTask(BaseGameTask, TriggerTask):
+    previous_trigger_config = "AutoRhythmTriggerTask"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "自动音游"
-        self.description = self.tr("进入音游后启动任务，自动演奏当前曲目。")
-        self.icon = Icons.Task
+        self.name = self.tr("自动音游")
+        self.description = self.tr("检测到音游界面时，自动演奏当前曲目。")
+        self.icon = Icons.Trigger
+        self.trigger_interval = 0.1
         self.default_config.update({"输入延迟 (ms)": 50})
         self._rhythm_detector = RhythmDetector()
+        self._stalled_frame = None
         self.player = RhythmPlayer()
         self._key_lock = threading.RLock()
         self._held_keys = set()
-        self._trigger_hwnd = None
         self._last_frame_at = 0.0
         self._cancel = threading.Event()
 
@@ -313,7 +317,7 @@ class AutoRhythmTask(BaseGameTask):
                 else:
                     self._held_keys.discard(key)
 
-    def _set_keys(self, keys, retrigger=False):
+    def _set_keys(self, hwnd, keys, retrigger=False):
         with self._key_lock:
             if self._cancel.is_set():
                 return
@@ -334,7 +338,7 @@ class AutoRhythmTask(BaseGameTask):
                 if self._cancel.is_set():
                     return
                 if key not in self._held_keys:
-                    if self._trigger_hwnd is not None and not self._can_play(self._trigger_hwnd):
+                    if not self.can_input_in_foreground(hwnd):
                         self._stop_reason = "input interrupted before key-down"
                         self._cancel.set()
                         return
@@ -351,36 +355,38 @@ class AutoRhythmTask(BaseGameTask):
                     time.perf_counter(),
                 )
 
-    def _can_play(self, hwnd):
-        return (
-            hwnd
-            and self.enabled
-            and not self.paused
-            and not self.executor.paused
-            and not self.executor.exit_event.is_set()
-            and win32gui.GetForegroundWindow() == hwnd
-        )
-
     def _watch_input(self, done, hwnd):
         while not done.wait(0.02):
-            if not self._can_play(hwnd) or time.perf_counter() - self._last_frame_at > 0.75:
+            if not self.can_input_in_foreground(hwnd) or time.perf_counter() - self._last_frame_at > 0.75:
                 self._stop_reason = "pause, disable, focus loss or stalled capture"
                 self._cancel.set()
                 self._release_keys()
                 return
 
     def run(self):
-        self.ensure_in_front()
-        self._play_minigame()
+        hwnd = getattr(self.hwnd, "hwnd", None)
+        try:
+            frame = self.executor.nullable_frame()
+            if frame is None or not self.can_input_in_foreground(hwnd):
+                return
+            if not self._rhythm_detector.is_active(frame):
+                self._stalled_frame = None
+                return
+            band = self._rhythm_detector.track_band(frame)
+            if matches_window_sample(self._stalled_frame, hwnd, band) or not self.can_input_in_foreground(hwnd):
+                return
+            self._stalled_frame = None
+            self._play_song(hwnd)
+        except CaptureException as error:
+            self.logger.warning(f"Capture interrupted: {error}")
 
-    def _play_minigame(self, trigger_hwnd=None):
+    def _play_song(self, hwnd):
         capture_started = time.perf_counter()
         frame = self.next_frame()
         captured = time.perf_counter()
         if not self._rhythm_detector.is_active(frame):
             return
-        hwnd = self.get_game_hwnd() if trigger_hwnd is None else trigger_hwnd
-        if not hwnd or win32gui.GetForegroundWindow() != hwnd:
+        if not self.can_input_in_foreground(hwnd):
             return
         self.player = RhythmPlayer()
         self._cancel.clear()
@@ -392,7 +398,6 @@ class AutoRhythmTask(BaseGameTask):
         changed_at = captured
         input_lead = max(0.0, min(0.15, float(self.config.get("输入延迟 (ms)", 50)) / 1000))
         logger.info("Rhythm session started frame=%s input_lead_ms=%.1f", frame.shape, input_lead * 1000)
-        self._trigger_hwnd = trigger_hwnd
         watcher.start()
         try:
             for _ in self.loop(time_out=float("inf"), yield_frame=False, raise_if_time_out=False):
@@ -409,7 +414,8 @@ class AutoRhythmTask(BaseGameTask):
                     last_band = band.copy()
                 elif now - changed_at > 0.75:
                     self._stop_reason = "unchanged capture"
-                    return last_band
+                    self._stalled_frame = (hwnd, last_band)
+                    return
                 # WGC 时间戳是画面产生时间；不能把识别完成时间当作音符观测时间。
                 method = getattr(self.executor, "method", None)
                 observed_at = getattr(method, "frame_timestamp", None)
@@ -422,7 +428,7 @@ class AutoRhythmTask(BaseGameTask):
                 notes = self._rhythm_detector.detect(frame)
                 now = time.perf_counter()
                 keys, hit = self.player.update(notes, now, self.player.speed * input_lead, observed_at)
-                self._set_keys(keys, retrigger=hit.keys if hit is not None else ())
+                self._set_keys(hwnd, keys, retrigger=hit.keys if hit is not None else ())
                 # 若下一次截图与识别会跨过按键时刻，先服务定时输入，再截图。
                 # 用本机实际截图 + 识别耗时安排下一帧前的输入；低帧率下不能固定为 60ms。
                 horizon = time.perf_counter() + min(max(now - capture_started + 0.010, 0.035), 0.25)
@@ -438,7 +444,7 @@ class AutoRhythmTask(BaseGameTask):
                     if self._cancel.wait(max(0, deadline - now)):
                         break
                     keys, hit = self.player.update([], time.perf_counter(), self.player.speed * input_lead)
-                    self._set_keys(keys, retrigger=hit.keys if hit is not None else ())
+                    self._set_keys(hwnd, keys, retrigger=hit.keys if hit is not None else ())
                 if self._cancel.is_set():
                     break
                 capture_started = time.perf_counter()
@@ -449,7 +455,6 @@ class AutoRhythmTask(BaseGameTask):
             self._cancel.set()
             self._release_keys()
             watcher.join(timeout=0.1)
-            self._trigger_hwnd = None
             logger.info("Rhythm session stopped reason=%s", self._stop_reason)
 
     def disable(self):

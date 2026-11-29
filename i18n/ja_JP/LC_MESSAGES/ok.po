@@ -109,8 +109,13 @@ msgstr ""
 msgid "宝箱开锁"
 msgstr "宝箱開錠"
 
-msgid "进入开锁界面后启动任务，自动校准颜色条带并开锁。"
-msgstr "解錠画面でタスクを開始すると、カラーバンドを調整して宝箱を開けます。"
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "检测到开锁界面时，自动校准颜色条带并开锁。"
+msgstr "解錠画面を検出すると、カラーバーの位置を調整して宝箱を開けます。"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "画调试框"
+msgstr "デバッグ枠を表示"
 
 msgid "家园每日"
 msgstr "ホームデイリー"
@@ -121,19 +126,19 @@ msgstr "ホームデイリータスクを完了"
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "ホームデイリーを実行：収穫・料理・餌やり"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "自动祖赞卡之梯"
 msgstr "ズザンカの梯子自動操作"
 
-#: src/tasks/onetime/auto_jenga_task.py
-msgid "进入祖赞卡之梯后启动任务，自动放置图腾。"
-msgstr "ズザンカの梯子に入ってからタスクを開始すると、トーテムを自動で配置します。"
+#: src/tasks/trigger/auto_jenga_task.py
+msgid "检测到祖赞卡之梯界面自动完成。"
+msgstr "ズザンカの梯子の画面を検出すると自動で進行します。"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
 msgstr "トーテムの位置を合わせています"
 
-#: src/tasks/onetime/auto_jenga_task.py
+#: src/tasks/trigger/auto_jenga_task.py
 msgid "祖赞卡之梯辅助已停止"
 msgstr "ズザンカの梯子の補助を停止しました"
 
@@ -149,12 +154,17 @@ msgstr "依頼デイリー"
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
 msgstr "依頼デイリーを実行：体力を消費して選択したデイリー依頼を周回（先にオートバトルの解放が必要）"
 
-msgid "进入音游后启动任务，自动演奏当前曲目。"
-msgstr "音楽ゲームに入ってからタスクを開始すると、現在の曲を自動で演奏します。"
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "自动音游"
+msgstr "リズムゲーム自動演奏"
 
-#: src/tasks/trigger/minigame_tasks.py
-msgid "开启后，手动进入对应小游戏即可自动接管。"
-msgstr "オンにして対象のミニゲームに入ると、自動でプレイします。"
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "检测到音游界面时，自动演奏当前曲目。"
+msgstr "リズムゲームの画面を検出すると、現在の曲を自動で演奏します。"
+
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "输入延迟 (ms)"
+msgstr "入力遅延 (ms)"
 
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"
