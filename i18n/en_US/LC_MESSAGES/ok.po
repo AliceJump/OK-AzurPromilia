@@ -193,3 +193,19 @@ msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
 msgstr ""
 "Automatically presses F repeatedly when a pickup prompt is detected until it"
 " disappears."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动挖矿"
+msgstr "Auto Mining"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
+msgstr "Press F once after confirming the selected resource can be mined, then wait for the prompt to change."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动砍树"
+msgstr "Auto Tree Chopping"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+msgstr "Press F once after confirming the selected tree can be chopped, then wait for the prompt to change."

@@ -44,8 +44,10 @@ uv run python main_debug.py
 > 在主仓库根目录运行 `git -C ok_templates status --short`。若有本地改动，可先提交到自己的模板分支，或将改动另存到目录外后恢复干净工作区。
 > 等状态输出为空，执行 `git submodule deinit -- ok_templates`，再执行 `git pull`。更新后可将自己的模板改动合回。
 
-在调试版的模板页完成标注后，打开导出对话框，选择拆分模板并保存到独立应用的
-`assets`。勾选生成标签枚举，输出路径填 `FeatureList.py`。框架用输出文件名决定
+在调试版的模板页完成标注后，在临时工作树选择「压缩（已废弃）」导出到独立应用的 `assets`。
+核对并一起提交 `assets/coco_annotations.json` 和本次变动的 `assets/images/*.png`。
+拆分导出的 `assets/templates/` 裁图仅用于临时验证。模板名有变动时，勾选生成标签枚举，
+输出路径填 `FeatureList.py`。框架用输出文件名决定
 Python 类名，生成后在仓库根目录执行以下命令，即可通过 `self.wait_feature(FeatureList.xxx)` 使用新模板。
 
 ```powershell

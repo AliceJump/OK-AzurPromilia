@@ -179,3 +179,19 @@ msgstr "自動採取"
 #: src/tasks/trigger/auto_pickup_task.py
 msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
 msgstr "採取アイコンを検出した際、消えるまで自動的に F キーを連打します。"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动挖矿"
+msgstr "自動採掘"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
+msgstr "採掘できる資源の選択を確認してから F を一度押し、操作の表示が変わるまで待ちます。"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动砍树"
+msgstr "自動伐採"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+msgstr "伐採できる木の選択を確認してから F を一度押し、操作の表示が変わるまで待ちます。"

@@ -199,3 +199,19 @@ msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
 msgstr ""
 "Pulsa F repetidamente de forma automática al detectar un aviso de recogida "
 "hasta que desaparezca."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动挖矿"
+msgstr "Minería automática"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
+msgstr "Pulsa F una vez al confirmar que el recurso seleccionado se puede extraer y espera a que cambie el aviso."
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动砍树"
+msgstr "Tala automática"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+msgstr "Pulsa F una vez al confirmar que el árbol seleccionado se puede talar y espera a que cambie el aviso."

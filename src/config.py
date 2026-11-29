@@ -85,7 +85,7 @@ config = {
     "gui_title": "ok-ap",  # 窗口名
     "template_matching": {  # 可选, 如使用OpenCV的模板匹配
         "coco_feature_json": os.path.join("assets", "coco_annotations.json"),
-        # 已发布的 COCO 模板和调试工具导出的 assets/templates 裁图均由框架加载。
+        # 内置运行模板通过 COCO 索引读取 assets/images 下的图集。
         "default_horizontal_variance": 0.002,  # 默认x偏移, 查找不传box的时候, 会根据coco坐标, match偏移box内的
         "default_vertical_variance": 0.002,  # 默认y偏移
         "default_threshold": 0.8,  # 默认threshold
@@ -116,5 +116,7 @@ config = {
         ["src.tasks.trigger.minigame_tasks", "AutoJengaTriggerTask"],
         ["src.tasks.trigger.minigame_tasks", "AutoRhythmTriggerTask"],
         ["src.tasks.trigger.minigame_tasks", "TreasureUnlockTriggerTask"],
+        ["src.tasks.trigger.tool_gathering_task", "AutoMiningTask"],
+        ["src.tasks.trigger.tool_gathering_task", "AutoLoggingTask"],
     ],
 }
