@@ -113,5 +113,8 @@ config = {
         ["src.tasks.trigger.star_link_assist_task", "StarLinkAssistTask"],
         ["src.tasks.trigger.auto_sprint_task", "AutoSprintTask"],
         ["src.tasks.trigger.auto_pickup_task", "AutoPickupTask"],
+        ["src.tasks.trigger.minigame_tasks", "AutoJengaTriggerTask"],
+        ["src.tasks.trigger.minigame_tasks", "AutoRhythmTriggerTask"],
+        ["src.tasks.trigger.minigame_tasks", "TreasureUnlockTriggerTask"],
     ],
 }

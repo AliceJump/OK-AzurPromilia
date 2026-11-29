@@ -298,6 +298,7 @@ class AutoRhythmTask(BaseGameTask):
         self.player = RhythmPlayer()
         self._key_lock = threading.RLock()
         self._held_keys = set()
+        self._trigger_hwnd = None
         self._last_frame_at = 0.0
         self._cancel = threading.Event()
 
@@ -333,6 +334,10 @@ class AutoRhythmTask(BaseGameTask):
                 if self._cancel.is_set():
                     return
                 if key not in self._held_keys:
+                    if self._trigger_hwnd is not None and not self._can_play(self._trigger_hwnd):
+                        self._stop_reason = "input interrupted before key-down"
+                        self._cancel.set()
+                        return
                     # 双键连续 key-down，中间不截图、不 sleep，之后统一 key-up。
                     if self.executor.interaction.send_key_down(key, activate=False) is False:
                         raise RuntimeError("Rhythm key-down failed")
@@ -346,16 +351,19 @@ class AutoRhythmTask(BaseGameTask):
                     time.perf_counter(),
                 )
 
+    def _can_play(self, hwnd):
+        return (
+            hwnd
+            and self.enabled
+            and not self.paused
+            and not self.executor.paused
+            and not self.executor.exit_event.is_set()
+            and win32gui.GetForegroundWindow() == hwnd
+        )
+
     def _watch_input(self, done, hwnd):
         while not done.wait(0.02):
-            if (
-                self.paused
-                or self.executor.paused
-                or not self.enabled
-                or self.executor.exit_event.is_set()
-                or win32gui.GetForegroundWindow() != hwnd
-                or time.perf_counter() - self._last_frame_at > 0.75
-            ):
+            if not self._can_play(hwnd) or time.perf_counter() - self._last_frame_at > 0.75:
                 self._stop_reason = "pause, disable, focus loss or stalled capture"
                 self._cancel.set()
                 self._release_keys()
@@ -363,12 +371,15 @@ class AutoRhythmTask(BaseGameTask):
 
     def run(self):
         self.ensure_in_front()
+        self._play_minigame()
+
+    def _play_minigame(self, trigger_hwnd=None):
         capture_started = time.perf_counter()
         frame = self.next_frame()
         captured = time.perf_counter()
         if not self._rhythm_detector.is_active(frame):
             return
-        hwnd = self.get_game_hwnd()
+        hwnd = self.get_game_hwnd() if trigger_hwnd is None else trigger_hwnd
         if not hwnd or win32gui.GetForegroundWindow() != hwnd:
             return
         self.player = RhythmPlayer()
@@ -381,6 +392,7 @@ class AutoRhythmTask(BaseGameTask):
         changed_at = captured
         input_lead = max(0.0, min(0.15, float(self.config.get("输入延迟 (ms)", 50)) / 1000))
         logger.info("Rhythm session started frame=%s input_lead_ms=%.1f", frame.shape, input_lead * 1000)
+        self._trigger_hwnd = trigger_hwnd
         watcher.start()
         try:
             for _ in self.loop(time_out=float("inf"), yield_frame=False, raise_if_time_out=False):
@@ -397,7 +409,7 @@ class AutoRhythmTask(BaseGameTask):
                     last_band = band.copy()
                 elif now - changed_at > 0.75:
                     self._stop_reason = "unchanged capture"
-                    break
+                    return last_band
                 # WGC 时间戳是画面产生时间；不能把识别完成时间当作音符观测时间。
                 method = getattr(self.executor, "method", None)
                 observed_at = getattr(method, "frame_timestamp", None)
@@ -437,6 +449,7 @@ class AutoRhythmTask(BaseGameTask):
             self._cancel.set()
             self._release_keys()
             watcher.join(timeout=0.1)
+            self._trigger_hwnd = None
             logger.info("Rhythm session stopped reason=%s", self._stop_reason)
 
     def disable(self):

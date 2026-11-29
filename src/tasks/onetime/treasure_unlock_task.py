@@ -64,7 +64,7 @@ class TreasureUnlockTask(BaseGameTask):
         self.description = self.tr("进入开锁界面后启动任务，自动校准颜色条带并开锁。")
         self.icon = Icons.Task
 
-        self.default_config = {
+        self.default_config.update({
             "_校准稳定帧数": 5,
             "_校准位置容差": 3,
             "_校准超时(秒)": 8.0,
@@ -77,7 +77,7 @@ class TreasureUnlockTask(BaseGameTask):
             "_单次运行时长上限(秒)": 25.0,
             "_检测间隔(秒)": 0.08,
             "画调试框": True,
-        }
+        })
 
         self._state = self.WAIT_TREASURE
         self._calibrated_bands: list[Box] = []
@@ -96,9 +96,7 @@ class TreasureUnlockTask(BaseGameTask):
 
     def run(self):
         self._reset()
-        self._roi_cache = None
-        self._key_box_cache = None
-        self._detector_cache = None
+        self._reset_detection_cache()
         budget = float(self.config.get("_单次运行时长上限(秒)", 25.0))
         interval = max(0.02, float(self.config.get("_检测间隔(秒)", 0.08)))
 
@@ -129,12 +127,7 @@ class TreasureUnlockTask(BaseGameTask):
     # ── WAIT_TREASURE ───────────────────────────────────────
 
     def _step_wait(self, frame):
-        if not self.find_one(
-            feature=FeatureList.treasure_icon,
-            frame=frame,
-            horizontal_variance=0.01,
-            vertical_variance=0.01,
-        ):
+        if not self._find_treasure_icon(frame):
             return
         self.log_info("检测到宝箱，进入条带校准阶段", notify=True)
         self._state = self.CALIBRATING_BANDS
@@ -193,15 +186,14 @@ class TreasureUnlockTask(BaseGameTask):
             self._enter_completion_check()
             return
 
-        key = self.find_one(feature=FeatureList.treasure_key_icon, frame=frame, box=self._key_box())
+        key = self._find_treasure_key(frame)
         if key is None:
             self._draw()
             if self._key_missing_since is None:
                 self._key_missing_since = self.active_time()
             elif self.active_time() - self._key_missing_since > float(self.config.get("_钥匙丢失超时(秒)", 3.0)):
                 # 钥匙长时间不见：可能是已完成，也可能是界面关了
-                if not self.find_one(feature=FeatureList.treasure_icon, frame=frame,
-                                     horizontal_variance=0.01, vertical_variance=0.01):
+                if not self._find_treasure_icon(frame):
                     self.log_info("开锁界面已关闭，回到等待宝箱")
                     self._reset()
                 else:
@@ -283,12 +275,7 @@ class TreasureUnlockTask(BaseGameTask):
 
         # 条带是主判据；宝箱 UI 只作为「已退出开锁界面」的辅助信号。
         # 它不能反过来阻塞结束，否则图标常驻时会永远卡在完成确认里。
-        icon_gone = not self.find_one(
-            feature=FeatureList.treasure_icon,
-            frame=frame,
-            horizontal_variance=0.01,
-            vertical_variance=0.01,
-        )
+        icon_gone = not self._find_treasure_icon(frame)
         if icon_gone or clean >= needed * 2:
             self.log_info("宝箱开锁完成", notify=True)
             self._state = self.FINISHED
@@ -301,6 +288,22 @@ class TreasureUnlockTask(BaseGameTask):
         return self._detector().presence(frame, band) >= threshold
 
     # ── 工具 ────────────────────────────────────────────────
+
+    def _find_treasure_icon(self, frame):
+        return self.find_one(
+            feature=FeatureList.treasure_icon,
+            frame=frame,
+            horizontal_variance=0.01,
+            vertical_variance=0.01,
+        )
+
+    def _find_treasure_key(self, frame):
+        return self.find_one(feature=FeatureList.treasure_key_icon, frame=frame, box=self._key_box())
+
+    def _reset_detection_cache(self):
+        self._roi_cache = None
+        self._key_box_cache = None
+        self._detector_cache = None
 
     def _reset(self):
         self._state = self.WAIT_TREASURE

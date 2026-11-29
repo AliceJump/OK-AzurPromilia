@@ -166,6 +166,10 @@ msgstr ""
 "Inicia la tarea en el juego de ritmo para tocar la canción actual "
 "automáticamente."
 
+#: src/tasks/trigger/minigame_tasks.py
+msgid "开启后，手动进入对应小游戏即可自动接管。"
+msgstr "Activa esta opción y entra en el minijuego para que el asistente tome el control."
+
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"
 msgstr "Esprint automático"

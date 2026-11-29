@@ -152,6 +152,10 @@ msgstr "의뢰 데일리 실행: 체력을 소모하여 선택한 일일 의뢰�
 msgid "进入音游后启动任务，自动演奏当前曲目。"
 msgstr "리듬 게임에 입장한 뒤 작업을 시작하면 현재 곡을 자동으로 연주합니다."
 
+#: src/tasks/trigger/minigame_tasks.py
+msgid "开启后，手动进入对应小游戏即可自动接管。"
+msgstr "켜고 해당 미니게임에 직접 들어가면 자동으로 플레이합니다."
+
 #: src/tasks/trigger/auto_sprint_task.py
 msgid "自动冲刺"
 msgstr "자동 대시"

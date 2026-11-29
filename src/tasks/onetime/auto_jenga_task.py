@@ -886,13 +886,17 @@ class AutoJengaTask(BaseGameTask):
 
     def run(self):
         self.ensure_in_front()
+        self._play_minigame()
+
+    def _play_minigame(self, hwnd=None):
         self._jenga_detector.reset_tracking(clear_learned=True)
         session_started = False
         try:
             frame = self.next_frame()
             if not self._jenga_detector.is_active(frame):
                 return
-            hwnd = self.get_game_hwnd()
+            if hwnd is None:
+                hwnd = self.get_game_hwnd()
             if not self._can_input(hwnd):
                 return
             # Keep legacy config keys intact; native gravity determines flight
@@ -931,20 +935,20 @@ class AutoJengaTask(BaseGameTask):
                 observed_at = getattr(getattr(self.executor, "method", None), "frame_timestamp", None)
                 if not isinstance(observed_at, (int, float)):
                     observed_at = (started + captured) / 2
+                pixels = frame[::8, ::8, :3]
                 if (
                     not math.isfinite(observed_at)
                     or not -0.01 <= captured - observed_at <= 0.18
                     or observed_at <= last_observed
                 ):
                     if captured - changed_at > 0.3:
-                        break
+                        return pixels.copy()
                     # Never relabel a stale WGC image as a fresh observation.
                     continue
                 last_observed = observed_at
-                pixels = frame[::8, ::8, :3]
                 if last_pixels is not None and np.array_equal(pixels, last_pixels):
                     if captured - changed_at > 0.3:
-                        break
+                        return last_pixels
                     continue
                 changed_at = captured
                 last_pixels = pixels.copy()
