@@ -567,6 +567,13 @@ python scripts/lang_fill_missing.py     # 补全 assets/lang/*.json 缺失语言
 python tools/repair_po_locales.py --apply   # 修复 .po 中语言写错的条目
 ```
 
+### 每日委托名称的来源
+
+委托配置和账号覆盖保存国服关名。选关时，列表与详情标题都匹配该关已核实的各服名称，因此脚本界面和游戏可以使用不同语言。OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 gettext 目录中。待核实的语言节点留空。
+
+- 日服 20 项均来自日服客户端版本 `3273853` 的 `dungeon_material` 表。多个难度共用一个关名，中日对应也经双语原文核对。[日服客户端原文镜像](https://github.com/KiboTL/text/blob/e2f4a7b7e076693e7c54ddc0cec5a2b29aaac31e/official/table/dungeon_material.jsonl) · [中日对照语料](https://github.com/Airbone2107/AzurPromiliaVietnameseTranslation/blob/42d7e7792dcca08037278ceaeddc1cae3f776dc4/cn_jp_vi_corpus.json)
+- 日服「千錘百錬」在小字号截图中会被 OCR 读成「千鍾百錬」。仅该关的匹配规则接受这个字形，菜单显示客户端原文。[Game8 日服选关截图](https://img.game8.jp/13279998/6dcb93730b4c3103ded4366ade9ba055.webp/original)
+
 ## 测试
 
 - 测试位于 `tests/`，使用 `unittest`。

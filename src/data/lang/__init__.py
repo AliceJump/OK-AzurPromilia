@@ -114,8 +114,9 @@ class LangNode:
 
 
 class LangModule:
-    def __init__(self, data: dict):
+    def __init__(self, data: dict, translations: dict | None = None):
         self._data = data or {}
+        self._translations = translations or {}
 
     def __getattr__(self, item: str):
         v = self._data.get(item)
@@ -131,6 +132,16 @@ class LangModule:
             return fallback
         return v
 
+    def matchers_for_all_locales(self, item: str) -> list[str | re.Pattern]:
+        """游戏和脚本语言可以不同，跨区服识别时取同一条目的所有已收录文本。"""
+        translations = self._translations.get(item, {})
+        matches = []
+        for locale in SUPPORTED_LOCALES:
+            value = build_matcher(translations.get(locale))
+            if isinstance(value, (str, re.Pattern)) and value and value not in matches:
+                matches.append(value)
+        return matches
+
 
 class LangAccessor(_LangAccessorTyped):
     def __init__(self, locale: str | None = None):
@@ -142,22 +153,22 @@ class LangAccessor(_LangAccessorTyped):
         if module_name in self._cache:
             return self._cache[module_name]
 
-        data = self._load_module(module_name)
-        mod = LangModule(data)
+        mod = self._load_module(module_name)
         self._cache[module_name] = mod
         return mod
 
-    def _load_module(self, module_name: str) -> dict:
+    def _load_module(self, module_name: str) -> LangModule:
         lang_root = self._repo_root / "assets" / "lang"
         unified_path = lang_root / f"{module_name}.json"
 
         if not unified_path.exists():
-            return {}
+            return LangModule({})
 
         try:
-            raw_data = json5.load(unified_path.open(encoding="utf-8"))
+            with unified_path.open(encoding="utf-8") as source:
+                raw_data = json5.load(source)
         except Exception:
-            return {}
+            return LangModule({})
 
         # 确定当前 locale 及其 fallback
         primary_locale = self.locale
@@ -178,7 +189,7 @@ class LangAccessor(_LangAccessorTyped):
             if value is not None:
                 result[key] = value
 
-        return result
+        return LangModule(result, raw_data)
 
 
 def build_matcher(node: Any):

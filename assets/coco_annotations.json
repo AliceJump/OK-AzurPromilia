@@ -246,12 +246,12 @@
       "image_id": 1,
       "category_id": 27,
       "bbox": [
-        679,
-        1034,
-        12,
-        13
+        109,
+        853,
+        70,
+        61
       ],
-      "area": 156,
+      "area": 4270,
       "iscrowd": 0
     },
     {
@@ -647,19 +647,6 @@
     {
       "id": 49,
       "image_id": 2,
-      "category_id": 35,
-      "bbox": [
-        907,
-        346,
-        36,
-        18
-      ],
-      "area": 648,
-      "iscrowd": 0
-    },
-    {
-      "id": 50,
-      "image_id": 2,
       "category_id": 39,
       "bbox": [
         936,
@@ -671,7 +658,7 @@
       "iscrowd": 0
     },
     {
-      "id": 51,
+      "id": 50,
       "image_id": 2,
       "category_id": 46,
       "bbox": [
@@ -684,7 +671,7 @@
       "iscrowd": 0
     },
     {
-      "id": 52,
+      "id": 51,
       "image_id": 2,
       "category_id": 48,
       "bbox": [
@@ -697,7 +684,7 @@
       "iscrowd": 0
     },
     {
-      "id": 53,
+      "id": 52,
       "image_id": 2,
       "category_id": 50,
       "bbox": [
@@ -710,7 +697,7 @@
       "iscrowd": 0
     },
     {
-      "id": 54,
+      "id": 53,
       "image_id": 2,
       "category_id": 54,
       "bbox": [
@@ -723,7 +710,7 @@
       "iscrowd": 0
     },
     {
-      "id": 55,
+      "id": 54,
       "image_id": 2,
       "category_id": 56,
       "bbox": [
@@ -736,7 +723,7 @@
       "iscrowd": 0
     },
     {
-      "id": 56,
+      "id": 55,
       "image_id": 2,
       "category_id": 65,
       "bbox": [
@@ -749,7 +736,7 @@
       "iscrowd": 0
     },
     {
-      "id": 57,
+      "id": 56,
       "image_id": 3,
       "category_id": 60,
       "bbox": [
@@ -762,7 +749,7 @@
       "iscrowd": 0
     },
     {
-      "id": 58,
+      "id": 57,
       "image_id": 3,
       "category_id": 16,
       "bbox": [
@@ -775,7 +762,7 @@
       "iscrowd": 0
     },
     {
-      "id": 59,
+      "id": 58,
       "image_id": 3,
       "category_id": 18,
       "bbox": [
@@ -788,7 +775,7 @@
       "iscrowd": 0
     },
     {
-      "id": 60,
+      "id": 59,
       "image_id": 3,
       "category_id": 21,
       "bbox": [
@@ -944,11 +931,6 @@
     {
       "id": 34,
       "name": "auto_combat_setting",
-      "supercategory": ""
-    },
-    {
-      "id": 35,
-      "name": "bond_levelup_popup",
       "supercategory": ""
     },
     {

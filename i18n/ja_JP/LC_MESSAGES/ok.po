@@ -195,3 +195,99 @@ msgstr "自動伐採"
 #: src/tasks/trigger/tool_gathering_task.py
 msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
 msgstr "伐採できる木の選択を確認してから F を一度押し、操作の表示が変わるまで待ちます。"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "选择委托"
+msgstr "依頼を選択"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-基础材料"
+msgstr "デイリー依頼 - 基本素材"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-首领挑战"
+msgstr "デイリー依頼 - ボス挑戦"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-武备获取"
+msgstr "デイリー依頼 - 装備獲得"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "银光闪闪"
+msgstr "銀の輝き"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "结晶萃取"
+msgstr "結晶抽出"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "千锤百炼"
+msgstr "千錘百錬"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "无惧之战砧"
+msgstr "恐れなき戦場"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "凋零的挽歌"
+msgstr "凋落の挽歌"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "温和的雷鸣"
+msgstr "穏やかな雷鳴"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "深巢梦魇"
+msgstr "深巣の悪夢"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "林间幻梦"
+msgstr "森に舞う幻夢"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "吞噬之渊"
+msgstr "貪食の深淵"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "焚灼之域"
+msgstr "灼熱の領域"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "苍雷之卫"
+msgstr "蒼雷の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "烈炎之佑"
+msgstr "烈炎の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "常青之庇"
+msgstr "常青の庇護"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "湍流之守"
+msgstr "急流の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "丘薮之陲"
+msgstr "丘陵の辺境"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "长风之护"
+msgstr "大気の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "厚岩之盾"
+msgstr "厚岩の重盾"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "严寒之屏"
+msgstr "厳寒の壁"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "日月之捍"
+msgstr "日月の守り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "急炽之御"
+msgstr "急熾の守り"
