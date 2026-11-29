@@ -42,6 +42,7 @@ class FeatureList(str, Enum):
     home_ranch_claim = 'home_ranch_claim'
     home_restaurant_check = 'home_restaurant_check'
     interact_collect = 'interact_collect'
+    interact_collect_key = 'interact_collect_key'
     loading_check = 'loading_check'
     login_in = 'login_in'
     login_out = 'login_out'

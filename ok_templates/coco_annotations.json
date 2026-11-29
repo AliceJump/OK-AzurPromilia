@@ -1030,6 +1030,19 @@
       ],
       "area": 26240,
       "iscrowd": 0
+    },
+    {
+      "id": 92,
+      "image_id": 59,
+      "category_id": 64,
+      "bbox": [
+        1087,
+        562,
+        12,
+        17
+      ],
+      "area": 204,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -1310,6 +1323,11 @@
     {
       "id": 63,
       "name": "home_building_claim",
+      "supercategory": ""
+    },
+    {
+      "id": 64,
+      "name": "interact_collect_key",
       "supercategory": ""
     }
   ]

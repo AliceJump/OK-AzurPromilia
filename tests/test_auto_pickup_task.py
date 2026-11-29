@@ -8,6 +8,7 @@ from unittest import mock
 
 import cv2
 import numpy as np
+from ok import Box
 from ok.feature.FeatureSet import FeatureSet
 
 from src.config import config as app_config
@@ -23,15 +24,20 @@ from src.tasks.trigger.auto_pickup_task import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SINGLE_COLLECT_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261127_005435.png"
 MULTI_COLLECT_SCREENSHOT = REPO_ROOT / "ok_templates" / "screenshot_20261127_005441.png"
+INITIAL_FRAME = mock.sentinel.initial_frame
+COLLECT_ICON = Box(1154, 552, 32, 32)
 
 
-def _build_task(frame=None, feature_set=None):
+def _build_task(frame=INITIAL_FRAME, feature_set=None):
     executor = mock.MagicMock()
     executor.debug = False
     executor.frame = frame
     executor.pause_start = None
-    executor.feature_set = feature_set
-    if frame is not None:
+    if feature_set is None:
+        executor.feature_set.feature_exists.return_value = True
+    else:
+        executor.feature_set = feature_set
+    if isinstance(frame, np.ndarray):
         height, width = frame.shape[:2]
         executor.method.width = width
         executor.method.height = height
@@ -65,19 +71,28 @@ class TestAutoPickupTask(unittest.TestCase):
         result = task.run()
 
         self.assertFalse(result)
-        task.find_one.assert_called_once_with(FeatureList.interact_collect)
+        task.find_one.assert_called_once_with(FeatureList.interact_collect, frame=INITIAL_FRAME)
         task.send_key.assert_not_called()
         task.next_frame.assert_not_called()
+
+    def test_run_skips_when_new_template_is_unavailable(self):
+        task = _build_task()
+        task.executor.feature_set.feature_exists.return_value = False
+        task.find_one = mock.Mock(return_value=COLLECT_ICON)
+        task.send_key = mock.Mock()
+
+        self.assertFalse(task.run())
+        task.find_one.assert_called_once_with(FeatureList.interact_collect, frame=INITIAL_FRAME)
+        task.send_key.assert_not_called()
 
     def test_run_presses_f_once_when_icon_disappears_immediately(self):
         task = _build_task()
         frame_after = object()
-        hit = mock.Mock(name="interact_collect_hit")
         events: list[tuple] = []
 
-        def fake_find_one(feature, frame=None):
+        def fake_find_one(feature, *, frame, **kwargs):
             events.append(("find", feature, frame))
-            return hit if frame is None else None
+            return COLLECT_ICON if frame is INITIAL_FRAME else None
 
         def fake_send_key(key, after_sleep=0):
             events.append(("send_key", key, after_sleep))
@@ -98,7 +113,8 @@ class TestAutoPickupTask(unittest.TestCase):
         self.assertEqual(
             events,
             [
-                ("find", FeatureList.interact_collect, None),
+                ("find", FeatureList.interact_collect, INITIAL_FRAME),
+                ("find", FeatureList.interact_collect_key, INITIAL_FRAME),
                 ("send_key", "f", 0.1),
                 ("next_frame",),
                 ("find", FeatureList.interact_collect, frame_after),
@@ -108,9 +124,7 @@ class TestAutoPickupTask(unittest.TestCase):
     def test_run_repeats_f_with_delay_until_interact_collect_disappears(self):
         task = _build_task()
         frame1, frame2, frame3 = object(), object(), object()
-        hit = mock.Mock(name="interact_collect_hit")
-
-        task.find_one = mock.Mock(side_effect=[hit, hit, hit, None])
+        task.find_one = mock.Mock(side_effect=[COLLECT_ICON] * 6 + [None])
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(side_effect=[frame1, frame2, frame3])
         task.active_time = mock.Mock(side_effect=[0.0, 0.1, 0.2, 0.3])
@@ -128,19 +142,21 @@ class TestAutoPickupTask(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            task.find_one.call_args_list,
+            [(call.args[0], call.kwargs["frame"]) for call in task.find_one.call_args_list],
             [
-                mock.call(FeatureList.interact_collect),
-                mock.call(FeatureList.interact_collect, frame=frame1),
-                mock.call(FeatureList.interact_collect, frame=frame2),
-                mock.call(FeatureList.interact_collect, frame=frame3),
+                (FeatureList.interact_collect, INITIAL_FRAME),
+                (FeatureList.interact_collect_key, INITIAL_FRAME),
+                (FeatureList.interact_collect, frame1),
+                (FeatureList.interact_collect_key, frame1),
+                (FeatureList.interact_collect, frame2),
+                (FeatureList.interact_collect_key, frame2),
+                (FeatureList.interact_collect, frame3),
             ],
         )
 
     def test_run_stops_cleanly_when_next_frame_returns_none(self):
         task = _build_task()
-        hit = mock.Mock(name="interact_collect_hit")
-        task.find_one = mock.Mock(return_value=hit)
+        task.find_one = mock.Mock(return_value=COLLECT_ICON)
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(return_value=None)
         task.active_time = mock.Mock(side_effect=[0.0, 0.1])
@@ -149,13 +165,12 @@ class TestAutoPickupTask(unittest.TestCase):
 
         self.assertTrue(result)
         task.send_key.assert_called_once_with("f", after_sleep=0.1)
-        task.find_one.assert_called_once_with(FeatureList.interact_collect)
+        self.assertEqual(task.find_one.call_count, 2)
 
     def test_run_exits_cleanly_when_loop_times_out(self):
         task = _build_task()
-        hit = mock.Mock(name="interact_collect_hit")
         frame1 = object()
-        task.find_one = mock.Mock(return_value=hit)
+        task.find_one = mock.Mock(return_value=COLLECT_ICON)
         task.send_key = mock.Mock(return_value=True)
         task.next_frame = mock.Mock(return_value=frame1)
         task.active_time = mock.Mock(side_effect=[0.0, 0.5, COLLECT_TIMEOUT + 0.1])
@@ -167,7 +182,7 @@ class TestAutoPickupTask(unittest.TestCase):
 
 
 class TestAutoPickupRealScreenshots(unittest.TestCase):
-    """使用仓库本地截图与真实 FeatureSet 验证 interact_collect 模板识别与连按流程。"""
+    """使用仓库截图及真实 FeatureSet 验证选中行与按键流程。"""
 
     @classmethod
     def setUpClass(cls):
@@ -178,7 +193,42 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
             default_horizontal_variance=tm["default_horizontal_variance"],
             default_vertical_variance=tm["default_vertical_variance"],
             default_threshold=tm["default_threshold"],
+            template_folder=tm.get("template_folder", str(REPO_ROOT / "assets" / "templates")),
         )
+
+    @unittest.skipUnless(SINGLE_COLLECT_SCREENSHOT.exists(), "本地缺少单目标拾取截图样本")
+    def test_collect_stops_and_does_not_restart_when_f_moves_to_another_row(self):
+        frame = cv2.imread(str(SINGLE_COLLECT_SCREENSHOT))
+        key = self.feature_set.get_box_by_name(frame, FeatureList.interact_collect_key)
+        self.assertIsNotNone(key)
+        x, y, width, height = key.x, key.y, key.width, key.height
+        original_row = slice(y, y + height)
+        lower_row = slice(y + 54, y + 54 + height)
+        columns = slice(x, x + width)
+        other_row = frame.copy()
+        other_row[original_row, columns] = frame[lower_row, columns]
+        other_row[lower_row, columns] = frame[original_row, columns]
+
+        task = _build_task(frame=frame, feature_set=self.feature_set)
+        # 采集图标仍可识别，真实的 F 裁图已移到下一行。
+        self.assertIsNotNone(task.find_one(FeatureList.interact_collect, frame=other_row))
+        self.assertIsNotNone(task.find_one(
+            FeatureList.interact_collect_key, frame=other_row,
+            box=Box(x, y + 54, width, height), use_gray_scale=True,
+        ))
+        task.send_key = mock.Mock(return_value=True)
+        task.next_frame = mock.Mock(return_value=other_row)
+        task.active_time = mock.Mock(side_effect=[0.0, 0.1])
+
+        self.assertTrue(task.run())
+        task.send_key.assert_called_once_with("f", after_sleep=0.1)
+
+        task.executor.frame = other_row
+        task.send_key.reset_mock()
+        task.next_frame.reset_mock()
+        self.assertFalse(task.run())
+        task.send_key.assert_not_called()
+        task.next_frame.assert_not_called()
 
     @unittest.skipUnless(
         SINGLE_COLLECT_SCREENSHOT.exists() and MULTI_COLLECT_SCREENSHOT.exists(),
