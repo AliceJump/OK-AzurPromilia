@@ -21,9 +21,11 @@ from src.tasks.onetime.commission_daily_task import (
 )
 
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
+FIXTURES = Path(__file__).parent / "fixtures" / "commission"
 SCREEN_PAIRS = {
-    "CN": ("screenshot_20260924_232613.png", "screenshot_20260925_001334.png"),
-    "JP": ("screenshot_20261129_185411.png", "screenshot_20261129_185544.png"),
+    "CN": (SCREENSHOTS / "screenshot_20260924_232613.png", SCREENSHOTS / "screenshot_20260925_001334.png"),
+    # 日文实机样本保留原分辨率下的目标按钮和相邻按钮。
+    "JP": (FIXTURES / "ja_start_buttons.png", FIXTURES / "ja_result_buttons.png"),
 }
 
 
@@ -60,7 +62,7 @@ class TestCommissionButtons(unittest.TestCase):
 
     def test_clicks_start_and_return_in_each_locale(self):
         for locale, pair in SCREEN_PAIRS.items():
-            start, result = (cv2.imread(str(SCREENSHOTS / name)) for name in pair)
+            start, result = (cv2.imread(str(path)) for path in pair)
             for width, height in ((1920, 1080), (2560, 1440)):
                 with self.subTest(locale=locale, size=(width, height)):
                     clicks = self.replay(start, result, (width, height))
@@ -72,7 +74,7 @@ class TestCommissionButtons(unittest.TestCase):
                         self.assertTrue(left <= x * 1920 / width <= right and top <= y * 1080 / height <= bottom)
 
     def test_team_list_and_retry_do_not_trigger_clicks(self):
-        start, result = (cv2.imread(str(SCREENSHOTS / name)) for name in SCREEN_PAIRS["JP"])
+        start, result = (cv2.imread(str(path)) for path in SCREEN_PAIRS["JP"])
         # 抹掉目标按钮文字，保留按钮底色及相邻的「チームリスト」和「再挑戦」。
         start[930:958, 1500:1650] = start[944, 1490]
         result[930:958, 1240:1325] = result[944, 1230]
@@ -109,10 +111,9 @@ class TestCommissionNames(unittest.TestCase):
                 self.assertEqual(find_boxes_by_name([*labels, Box(0, 0, 1, 1, name="")], names), [label])
 
     def test_material_list_and_selected_title_on_screenshots(self):
-        fixtures = Path(__file__).parent / "fixtures" / "commission"
         samples = (
             (SCREENSHOTS / "screenshot_20260923_223434.png", "银光闪闪"),
-            (fixtures / "ja_material_labels.png", "银光闪闪"),
+            (FIXTURES / "ja_material_labels.png", "银光闪闪"),
         )
         for path, selected in samples:
             frame = cv2.imread(str(path))

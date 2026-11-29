@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
 
 from src.data.feature_list import FeatureList
 from src.tasks.onetime.claim_daily_task import ClaimDailyTask
@@ -10,7 +10,7 @@ class TestClaimMail(unittest.TestCase):
         task = object.__new__(ClaimDailyTask)
         task.ui_ensure = MagicMock()
         task.loop = MagicMock(return_value=iter([None, None]))
-        task.find_one = MagicMock(return_value="claim button")
+        task.find_one = lambda feature, **_: "claim button" if feature == FeatureList.mail_button_claim_all else None
         task.click = MagicMock()
         task.sleep = MagicMock()
         task._sub_task_cfg = MagicMock(return_value=False)
@@ -19,8 +19,7 @@ class TestClaimMail(unittest.TestCase):
             task.claim_mail()
 
         task.loop.assert_called_once_with(time_out=5, raise_if_time_out=False)
-        self.assertEqual(task.click.call_count, 2)
-        self.assertEqual(task.find_one.call_args.args[0], FeatureList.mail_button_claim_all)
+        self.assertEqual(task.click.call_args_list, [call("claim button"), call("claim button")])
 
 
 if __name__ == "__main__":
