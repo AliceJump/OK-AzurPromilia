@@ -103,9 +103,11 @@ config = {
         ["src.tasks.test.test_ui_navigate_task", "TestUINavigateTask"],
     ],
     "custom_tabs": [
+        ["src.gui.character_tab", "CharacterTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
     "trigger_tasks": [  # 不断执行的触发式任务
+        ["src.tasks.trigger.auto_combat_task", "AutoCombatTask"],
         ["src.tasks.trigger.skip_dialog_task", "SkipDialogTask"],
         ["src.tasks.trigger.star_link_assist_task", "StarLinkAssistTask"],
         ["src.tasks.trigger.auto_sprint_task", "AutoSprintTask"],

@@ -55,7 +55,7 @@ def migrate_config_file_keys(task_class_name: str, migrations: dict[str, str]) -
     if not migrations:
         return
 
-    config_file = get_relative_path("configs", f"{task_class_name}.json")
+    config_file = get_relative_path(Config.config_folder, f"{task_class_name}.json")
     config = read_json_file(config_file)
     if not isinstance(config, dict):
         return
@@ -113,7 +113,7 @@ def migrate_config_values(task_class_name: str, value_migrations: dict) -> None:
     if not value_migrations:
         return
 
-    config_file = get_relative_path("configs", f"{task_class_name}.json")
+    config_file = get_relative_path(Config.config_folder, f"{task_class_name}.json")
     config = read_json_file(config_file)
     if not isinstance(config, dict):
         return

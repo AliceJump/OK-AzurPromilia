@@ -10,6 +10,7 @@ def install_startup_patches():
 
     from src.patches.capture_timestamp_patch import install_capture_timestamp_patch
     from src.patches.cascade_dropdown_patch import install_cascade_dropdown_patch
+    from src.patches.manual_screenshot_patch import install_manual_screenshot_patch
     from src.patches.no_frame_task_patch import install_no_frame_task_patch
     from src.patches.ocr_text_fix_patch import install_ocr_text_fix_patch
     from src.patches.overlay_blur_persist_patch import install_overlay_blur_persist_patch
@@ -19,6 +20,7 @@ def install_startup_patches():
 
     install_cascade_dropdown_patch()
     install_capture_timestamp_patch()
+    install_manual_screenshot_patch()
     install_no_frame_task_patch()
     install_ocr_text_fix_patch()
     install_overlay_blur_persist_patch()
