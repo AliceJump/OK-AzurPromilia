@@ -1,4 +1,20 @@
 {
+    "investigate_objective": {
+        "zh_CN": {"pattern": "前往调查"},
+        "zh_TW": {"pattern": "前往調查"},
+        "en_US": {"pattern": "(?i)investigat"},
+        "ja_JP": {"pattern": "[調调][査查]へ"},
+        "ko_KR": {"pattern": "조사"},
+        "es_ES": {"pattern": "(?i)investiga"}
+    },
+    "reward_objective": {
+        "zh_CN": {"pattern": "宝箱|领取任务奖励"},
+        "zh_TW": {"pattern": "寶箱|領取任務獎勵"},
+        "en_US": {"pattern": "(?i)\\bchest\\b|(?:claim|collect).{0,20}reward"},
+        "ja_JP": {"pattern": "宝箱|クエスト報酬"},
+        "ko_KR": {"pattern": "보물\\s*상자|보상.{0,6}받"},
+        "es_ES": {"pattern": "(?i)cofre|recog.{0,16}recompensa"}
+    },
     "silver_glimmer": {
         "zh_CN": {"string": "银光闪闪"},
         "zh_TW": {"string": ""},

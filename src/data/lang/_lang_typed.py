@@ -21,6 +21,12 @@ else:
 class CommissionModule(_LangModuleBaseT):
     """commission — OCR 语言节点（值取自 zh_CN）"""
 
+    investigate_objective: re.Pattern[str]
+    """前往调查"""
+
+    reward_objective: re.Pattern[str]
+    """宝箱|领取任务奖励"""
+
     silver_glimmer: str
     """银光闪闪"""
 

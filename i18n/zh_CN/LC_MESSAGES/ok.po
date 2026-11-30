@@ -404,3 +404,11 @@ msgstr "自动砍树"
 #: src/tasks/trigger/tool_gathering_task.py
 msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
 msgstr "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "使用游戏内自动战斗"
+msgstr "使用游戏内自动战斗"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
+msgstr "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from ok import CannotFindException
+from ok import CannotFindException, find_boxes_by_name
 
+from src.combat import META, Combat
 from src.core.account_override_mixin import AccountOverrideMixin
 from src.core.base_game_task import BaseGameTask
 from src.core.detector.ocr_detector import OcrDetector
@@ -62,6 +63,8 @@ COMMISSION_COSTS = {
 # 卡片名称随卡面高低错落，详情标题的高度也随界面布局变化。
 COMMISSION_LABEL_BOX = (0.082, 0.52, 0.645, 0.743)
 COMMISSION_TITLE_BOX = (0.681, 0.219, 0.981, 0.320)
+# 副本内左上角的当前目标，下面另列的三星条件在战斗期间也会显示。
+COMMISSION_OBJECTIVE_BOX = (0.012, 0.110, 0.350, 0.150)
 # 两种布局中「单人挑战」都位于「多人匹配」右侧。
 COMMISSION_SOLO_BOXES = ((0.863, 0.716, 0.953, 0.746), (0.837, 0.800, 0.956, 0.838))
 COMMISSION_SOLO_BUTTON = ButtonThresholds.for_dark_button(
@@ -103,9 +106,12 @@ class CommissionDailyTask(BaseGameTask):
     #   3. 「账号配置」页可按账号覆盖（account_config_tab 收集声明了参数的子任务）
     sub_task_default_config: dict = {
         "选择委托": "银光闪闪",
+        "使用游戏内自动战斗": False,
     }
     # 与 sub_task_default_config 同键的说明文案
-    sub_task_config_description: dict = {}
+    sub_task_config_description: dict = {
+        "使用游戏内自动战斗": "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。",
+    }
     # 与 sub_task_default_config 同键的控件类型
     sub_task_config_type: dict = {
         "选择委托": {
@@ -204,8 +210,41 @@ class CommissionDailyTask(BaseGameTask):
                 continue
             return int(result.split('/')[0])
 
+    def _game_auto_combat_enabled(self, frame) -> bool | None:
+        if self.find_one(FeatureList.auto_combat_setting, frame=frame):
+            return True
+        if self.find_one(FeatureList.auto_combat_check, frame=frame):
+            return False
+        return None
+
+    def _fight_commission(self):
+        combat = Combat(self, META)
+        time_out = 480
+        deadline = self.active_time() + time_out
+        combat.combat_end_condition = lambda: self.active_time() >= deadline
+        objective_box = self.box_of_screen(*COMMISSION_OBJECTIVE_BOX)
+        investigate = self.lang.commission.matchers_for_all_locales("investigate_objective")
+        reward = self.lang.commission.matchers_for_all_locales("reward_objective")
+        for frame in self.loop(time_out):
+            enabled = self._game_auto_combat_enabled(frame)
+            if enabled is None:
+                continue
+            if enabled:
+                self.send_key('f1')
+                self.sleep(self.once_sleep_time)
+                continue
+            if combat.combat_once(raise_if_not_found=False):
+                # 换波和演出也可能短暂脱战，下一帧再核对委托目标。
+                continue
+            objective = self.ocr(box=objective_box, frame=frame)
+            if find_boxes_by_name(objective, reward):
+                return
+            if find_boxes_by_name(objective, investigate):
+                self.send_key('w', down_time=0.6)
+
     def run_once(self):
         stage = self.commission_name
+        use_game_auto = self._sub_task_cfg("使用游戏内自动战斗")
         group = self.commission_types[stage]
         page = COMMISSION_PAGES[group]
         key = COMMISSION_NAME_KEYS[group][stage]
@@ -216,13 +255,9 @@ class CommissionDailyTask(BaseGameTask):
         listing = OcrDetector(match=names, box=scroll_box)
 
         for frame in self.loop(120):
-            if self.find_one(FeatureList.auto_combat_setting, frame=frame):
+            initial_auto = self._game_auto_combat_enabled(frame)
+            if initial_auto is not None:
                 break
-
-            if self.find_one(FeatureList.auto_combat_check, frame=frame):
-                self.send_key('f1')
-                self.sleep(self.once_sleep_time)
-                continue
 
             if box := self.find_button(
                 self.box_of_screen(*COMMISSION_START_BOX), frame=frame, thresholds=COMMISSION_START_BUTTON,
@@ -246,8 +281,18 @@ class CommissionDailyTask(BaseGameTask):
                 self.sleep(0.1)
                 continue
 
+        if not use_game_auto:
+            self._fight_commission()
+
+        auto_confirmed = use_game_auto and initial_auto
         for frame in self.loop(480):
-            if self.find_one(FeatureList.auto_combat_setting, frame=frame):
+            enabled = self._game_auto_combat_enabled(frame)
+            if enabled is not None:
+                if enabled:
+                    auto_confirmed = True
+                elif not auto_confirmed:
+                    self.send_key('f1')
+                # 游戏在开箱动画中会自行关闭托管，此时只需等结算。
                 self.sleep(self.once_sleep_time)
                 continue
             if box := self.find_button(

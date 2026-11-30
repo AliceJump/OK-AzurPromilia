@@ -422,3 +422,11 @@ msgstr "Tala automática"
 #: src/tasks/trigger/tool_gathering_task.py
 msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
 msgstr "Pulsa F una vez al confirmar que el árbol seleccionado se puede talar y espera a que cambie el aviso."
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "使用游戏内自动战斗"
+msgstr "Usar el combate automático del juego"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
+msgstr "Al desactivar esta opción, el script combate y, tras completar la misión, activa el combate automático del juego para recoger las recompensas."

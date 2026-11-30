@@ -405,3 +405,11 @@ msgstr "자동 벌목"
 #: src/tasks/trigger/tool_gathering_task.py
 msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
 msgstr "벌목할 수 있는 나무가 선택된 것을 확인한 후 F를 한 번 누르고 상호작용 안내가 바뀔 때까지 기다립니다."
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "使用游戏内自动战斗"
+msgstr "게임 내 자동 전투 사용"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
+msgstr "이 옵션을 끄면 스크립트가 전투를 진행하고, 클리어 후 게임 내 자동 전투를 켜서 보상을 수령합니다."

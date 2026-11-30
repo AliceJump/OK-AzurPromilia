@@ -501,3 +501,11 @@ msgstr "日月の守り"
 #: src/tasks/onetime/commission_daily_task.py
 msgid "急炽之御"
 msgstr "急熾の守り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "使用游戏内自动战斗"
+msgstr "ゲーム内の自動戦闘を使用"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
+msgstr "オフの場合はスクリプトで戦闘し、クリア後にゲーム内の自動戦闘をオンにして報酬を受け取ります。"
