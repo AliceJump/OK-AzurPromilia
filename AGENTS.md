@@ -32,21 +32,15 @@
 - 角色管理、模板标注、连接面板、诊断截图、手动 OCR 截图和截图测试任务统一调用 `src/core/game_window.py` 的 `capture_manual_frame(device_manager)`。取帧返回时再次核对窗口和焦点。置前失败或焦点已切走时，取消本次截图并提示用户，禁止保存或绑定旧帧。
 - 后台识别、任务异常留图和已保存图片的查看继续使用各自的画面，这些操作不应抢占前台焦点。
 
-## 模板与截图的目录职责
+## 内置模板制作流程
 
-新增或更换项目内置模板的源图时，必须等要标注的目标出现在游戏中，再用调试版「开发 → 模板 → 截图」保存完整游戏画面，保留工具自带的隐私遮挡。在模板页框选需要匹配的区域，保留框外的游戏场景。禁止用录屏抽帧、桌面或剪贴板截图、局部裁片补黑边或拼接图充当模板源图。
+1. **截取完整游戏画面。** 等目标出现在游戏中，用调试版「开发 → 模板 → 截图」取帧。此入口通过 `capture_manual_frame(device_manager)` 将游戏置前并复核焦点。保留原始分辨率、框外场景和工具自带的隐私遮挡。`ok_templates/` 只存此入口截取的完整 PNG 和编辑器必需的 `coco_annotations.json`。禁止导入录屏抽帧、桌面或剪贴板截图、局部裁片、补边图和拼接图。诊断截图存于 `screenshots/`，局部回归样本存于 `tests/fixtures/`。
+2. **在整图上标注。** 在内置模板页或 VS Code 的 ok-script-toolkit「标注管理」中打开原图，框选需要匹配的区域并保存。源 COCO 记录图名、原图尺寸、类别和像素框 `[x, y, w, h]`。一张图可标多个目标，每个模板名只保留一条标注，供插件唯一反查。名称使用可作 Python 枚举成员的 `snake_case`，避开关键字和大小写冲突。以 `box_` 开头的名称保留给纯位置框，导出时会生成白图。
+3. **整库拆分导出。** 内置模板页选择「保存 → 拆分（推荐）→ assets（独立应用）」。VS Code 选择发布 Template 资源、格式「拆分模板（推荐）」、目标 `assets`。命令行使用锁定框架的 `ok.feature.FeatureSet.generate_templates`。三个入口都从源 COCO 生成 `assets/templates/<模板名>_<原图宽>x<原图高>_<左>_<上>.png`。裁图宽高取自标注框，非整数坐标按 Python `round` 分别取整两端。导出目录只放生成的模板 PNG。改框、换图或删除标注后重新导出，由工具清理过期文件。禁止手裁、改写导出文件名或发布旧 COCO 合图。
+4. **同步运行路径与枚举。** `src/config.py` 的 `template_matching.template_folder` 使用插件可静态解析的 `assets/templates`。仓库根的 `ok-script-toolkit.json` 声明源目录 `ok_templates`、枚举文件 `src/data/feature_list.py` 和类名 `FeatureList`。新增、删除或改名时重新生成枚举并更新调用处。插件可直接写入该路径。内置导出器按文件名生成类名，须先输出 `FeatureList.py`，成功后移至 `src/data/feature_list.py`。
+5. **验证并提交。** 在插件模板面板核对拆分预览能定位回整图上的原框。运行 `uv run --locked python -m unittest discover -s tests -p test_template_sources.py`，逐项核对源图尺寸、标签、文件名、像素及框架在原图上的匹配位置。再运行受影响任务的回归测试。源图、源 COCO、拆分 PNG 的增删、枚举及调用处的相关改动一并提交。
 
-| 路径 | 放什么 |
-| --- | --- |
-| `ok_templates/*.png` | 内置模板页截取的完整游戏源图。同一张图可以标注多个模板。 |
-| `ok_templates/coco_annotations.json` | 源图上的模板名称、所属截图和标注框坐标。修改标注时与对应的源图一起维护。 |
-| `assets/images/*.png`、`assets/coco_annotations.json` | 从模板页导出的运行时图集和配套标注。随源模板一起提交本次有变化的导出文件。 |
-| `assets/templates/` | 使用拆分导出时生成的单个模板裁图，仅供临时验证。 |
-| `src/data/feature_list.py` | 由模板名生成的枚举。新增、删除或重命名模板时重新生成。 |
-| `tests/fixtures/` | 自动化测试读取的样本，可按用例保存局部裁片，例如 `tests/fixtures/gathering/` 的双矿提示。 |
-| `screenshots/` | 本机诊断和任务异常时保存的截图，用于排查运行问题。 |
-
-具体导出步骤见[开发快速入门的「模板匹配」](docs/dev/quickstart.md#5-模板匹配)。
+可复制的导出命令见[开发快速入门的「模板匹配」](docs/dev/quickstart.md#5-模板匹配)。
 
 ## 代码风格
 

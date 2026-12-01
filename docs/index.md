@@ -71,7 +71,8 @@
 │   └── data/
 │       ├── feature_list.py     模板匹配特征枚举（由标注自动生成）
 │       └── lang/               lang JSON 读取器
-├── assets/coco_annotations.json 模板标注（COCO 格式）
+├── ok_templates/               内置截图的完整游戏画面及源 COCO 标注
+├── assets/templates/           按标注导出的运行时拆分模板
 ├── assets/lang/                OCR 语言匹配 JSON（6 种语言）
 ├── i18n/*/LC_MESSAGES/ok.po    UI 文案 gettext 国际化目录
 ├── user_data/                  项目持久化数据（角色模板、账号覆盖、日常汇总）

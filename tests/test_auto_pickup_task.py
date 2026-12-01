@@ -224,15 +224,7 @@ class TestAutoPickupRealScreenshots(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        tm = app_config["template_matching"]
-        cls.feature_set = FeatureSet(
-            debug=False,
-            coco_json=tm["coco_feature_json"],
-            default_horizontal_variance=tm["default_horizontal_variance"],
-            default_vertical_variance=tm["default_vertical_variance"],
-            default_threshold=tm["default_threshold"],
-            template_folder=tm.get("template_folder", str(REPO_ROOT / "assets" / "templates")),
-        )
+        cls.feature_set = FeatureSet(debug=False, coco_json=None, **app_config["template_matching"])
 
     @unittest.skipUnless(SINGLE_COLLECT_SCREENSHOT.exists(), "本地缺少单目标拾取截图样本")
     def test_collect_stops_and_does_not_restart_when_f_moves_to_another_row(self):

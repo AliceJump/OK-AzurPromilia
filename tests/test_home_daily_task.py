@@ -10,7 +10,6 @@ from src.config import config
 from src.data.feature_list import FeatureList
 from src.tasks.onetime.home_daily_task import HomeDailyTask
 
-
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "ok_templates"
 MEDAL = np.s_[160:281, 900:1021]
 
@@ -18,9 +17,7 @@ MEDAL = np.s_[160:281, 900:1021]
 class TestHomeHarvest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        options = config["template_matching"]
-        cls.templates = FeatureSet(False, options["coco_feature_json"], options["default_horizontal_variance"],
-                                   options["default_vertical_variance"], options["default_threshold"])
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.popup = cv2.imread(str(SCREENSHOTS / "screenshot_20261127_225433.png"))
         cls.harvest = cv2.imread(str(SCREENSHOTS / "screenshot_20260920_180007.png"))
         cls.home = cv2.imread(str(SCREENSHOTS / "screenshot_20261127_220754.png"))

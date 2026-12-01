@@ -23,13 +23,7 @@ class TestToolGatheringTask(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.world = cv2.imread(str(WORLD_SAMPLE))
-        tm = config["template_matching"]
-        cls.templates = FeatureSet(
-            debug=False, coco_json=tm["coco_feature_json"],
-            default_horizontal_variance=tm["default_horizontal_variance"],
-            default_vertical_variance=tm["default_vertical_variance"],
-            default_threshold=tm["default_threshold"], template_folder=None,
-        )
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.double_ore = cv2.imread(str(GATHERING_FIXTURES / "two_dust_ore.png"))
         cls.tree = cv2.imread(str(GATHERING_FIXTURES / "red_fruit.png"))
 

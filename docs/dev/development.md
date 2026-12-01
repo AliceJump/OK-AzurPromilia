@@ -38,7 +38,9 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
-| `assets/coco_annotations.json` | 模板标注（COCO 格式） |
+| `ok_templates/` | 内置模板页截取的完整游戏画面和源标注 `coco_annotations.json` |
+| `assets/templates/` | 随应用发布的拆分模板，每个 PNG 保存一个标注区域 |
+| `ok-script-toolkit.json` | VS Code 的 ok 开发插件使用的源目录、标签枚举路径与类名 |
 | `assets/lang/` | **OCR 匹配文本**（不是 UI 文案） |
 | `i18n/` | gettext 目录（**UI 文案**） |
 | `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成等工具 |

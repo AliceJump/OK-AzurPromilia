@@ -51,14 +51,7 @@ class TestMinigameTriggers(unittest.TestCase):
     def treasure_task(self):
         frame = cv2.imread(str(TREASURE_FRAME))
         self.assertIsNotNone(frame)
-        matching = config["template_matching"]
-        self.executor.feature_set = FeatureSet(
-            debug=False,
-            coco_json=matching["coco_feature_json"],
-            default_horizontal_variance=matching["default_horizontal_variance"],
-            default_vertical_variance=matching["default_vertical_variance"],
-            default_threshold=matching["default_threshold"],
-        )
+        self.executor.feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         self.executor.device_manager.supported_ratio = 16 / 9
         self.executor.method.height, self.executor.method.width = frame.shape[:2]
         self.executor.nullable_frame.return_value = frame
