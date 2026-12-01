@@ -2,15 +2,10 @@
 
 import logging
 import math
-import threading
 import time
 
 import numpy as np
-from ok import CaptureException, TriggerTask
 
-from src.core.base_game_task import BaseGameTask
-from src.core.game_window import matches_window_sample
-from src.icons import Icons
 from src.image.jenga_detector import JengaDetector
 
 logger = logging.getLogger(__name__)
@@ -777,26 +772,13 @@ class JengaPlayer:
         return True
 
 
-class AutoJengaTask(BaseGameTask, TriggerTask):
-    previous_trigger_config = "AutoJengaTriggerTask"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.name = self.tr("自动祖赞卡之梯")
-        self.description = self.tr("检测到祖赞卡之梯界面自动完成。")
-        self.icon = Icons.Trigger
-        self.trigger_interval = 0.1
+class JengaGameplayMixin:
+    def _init_jenga(self):
         self.default_config.update({"_input_lead_ms": 45, "_fall_time_ms": 500, "_drift_time_ms": 340})
         self._jenga_detector = JengaDetector()
-        self._stalled_frame = None
-        self._key_lock = threading.RLock()
         self._held_key = None
         self._held_interaction = None
-        self._destroyed = False
         self._session_generation = 0
-
-    def _can_input(self, hwnd):
-        return not self._destroyed and self.can_input_in_foreground(hwnd)
 
     def _release_key(self):
         with self._key_lock:
@@ -878,22 +860,6 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
                 if votes[result] >= 2:
                     return result
         return None
-
-    def run(self):
-        hwnd = getattr(self.hwnd, "hwnd", None)
-        try:
-            frame = self.executor.nullable_frame()
-            if frame is None or not self._can_input(hwnd):
-                return
-            if not self._jenga_detector.is_active(frame):
-                self._stalled_frame = None
-                return
-            if matches_window_sample(self._stalled_frame, hwnd, frame[::8, ::8, :3]) or not self._can_input(hwnd):
-                return
-            self._stalled_frame = None
-            self._place_totems(hwnd)
-        except CaptureException as error:
-            self.logger.warning(f"Capture interrupted: {error}")
 
     def _place_totems(self, hwnd):
         self._jenga_detector.reset_tracking(clear_learned=True)
@@ -1009,14 +975,3 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
             self._jenga_detector.reset_tracking(clear_learned=True)
             if session_started:
                 self.info_set("current task", self.tr("祖赞卡之梯辅助已停止"))
-
-    def disable(self):
-        # Disable before taking the lock, so a concurrently prepared pulse cannot start.
-        self._session_generation += 1
-        super().disable()
-        self._release_key()
-
-    def on_destroy(self):
-        self._destroyed = True
-        self._release_key()
-        super().on_destroy()

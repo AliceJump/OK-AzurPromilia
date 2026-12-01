@@ -20,7 +20,7 @@ class MyMixin:
 """
 
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from ok.util.config import Config
 from ok.util.file import get_relative_path, read_json_file, write_json_file
@@ -41,6 +41,93 @@ def migrate_trigger_task_config(task_name: str, previous_trigger_name: str) -> N
             merged = Path(folder, target.name)
             write_json_file(merged, current | previous)
             merged.replace(target)
+
+
+def migrate_collection_switches() -> None:
+    """继承三个独立任务的开关，保留已经保存的收集设置。"""
+    target = Path(get_relative_path(Config.config_folder, "AutoPickupTask.json"))
+    current = read_json_file(target)
+    if current is None:
+        current = {}
+    options = ("拾取", "挖矿", "砍树")
+    if not isinstance(current, dict) or all(key in current for key in (*options, "_enabled")):
+        return
+
+    # 拾取沿用原文件名。旧文件的 _enabled 表示拾取，新文件的 _enabled 表示总开关。
+    has_collection_settings = any(key in current or f"{key}黑名单" in current for key in options)
+    legacy = {}
+    if not has_collection_settings and isinstance(current.get("_enabled"), bool):
+        legacy["拾取"] = current["_enabled"]
+    for option, filename in (("挖矿", "AutoMiningTask.json"), ("砍树", "AutoLoggingTask.json")):
+        old = read_json_file(target.with_name(filename))
+        if isinstance(old, dict) and isinstance(old.get("_enabled"), bool):
+            legacy[option] = old["_enabled"]
+    if not legacy:
+        return
+
+    merged = current.copy()
+    for option in options:
+        # 全旧配置中缺失的独立任务默认关闭；新配置中缺失的拾取选项按新版默认开启。
+        merged.setdefault(option, legacy.get(option, has_collection_settings and option == "拾取"))
+    if not has_collection_settings or "_enabled" not in current:
+        merged["_enabled"] = any(merged[option] is True for option in options)
+
+    # 与普通配置文件一样继承 configs 目录的 Windows ACL，关闭句柄后再原子替换。
+    with NamedTemporaryFile(dir=target.parent, prefix=".AutoPickupTask-", delete=False) as staged:
+        temp = Path(staged.name)
+    try:
+        write_json_file(temp, merged)
+        temp.replace(target)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def migrate_minigame_config() -> None:
+    """合并小游戏的历史开关及校准参数，优先保留已写入新任务的值。"""
+    target = Path(get_relative_path(Config.config_folder, "AutoMinigameTask.json"))
+    current = read_json_file(target)
+    if current is None:
+        current = {}
+    if not isinstance(current, dict):
+        return
+
+    games = {
+        "祖赞卡之梯": ("AutoJenga", ("_input_lead_ms", "_fall_time_ms", "_drift_time_ms")),
+        "音游": ("AutoRhythm", ("输入延迟 (ms)",)),
+        "宝箱开锁": ("TreasureUnlock", (
+            "_校准稳定帧数", "_校准位置容差", "_校准超时(秒)", "_消失确认时长(秒)",
+            "_消失确认超时(秒)", "_条带存在阈值", "_完成确认时长(秒)", "_点击重试上限",
+            "_钥匙丢失超时(秒)", "_单次运行时长上限(秒)", "_检测间隔(秒)", "画调试框",
+        )),
+    }
+    merged = current.copy()
+    for option, (name, settings) in games.items():
+        if option in current and all(key in current for key in settings):
+            continue
+        legacy = read_json_file(target.with_name(f"{name}Task.json")) or {}
+        if not isinstance(legacy, dict):
+            continue
+        if "_enabled" not in legacy:
+            # 早期版本将手动任务和触发任务分开保存，触发配置优先。
+            trigger = read_json_file(target.with_name(f"{name}TriggerTask.json"))
+            if isinstance(trigger, dict) and "_enabled" in trigger:
+                legacy = legacy | trigger
+        if legacy:
+            merged.setdefault(option, legacy.get("_enabled") is True)
+            for key in settings:
+                if key in legacy:
+                    merged.setdefault(key, legacy[key])
+
+    if not any(option in merged for option in games):
+        return
+    for option in games:
+        merged.setdefault(option, False)
+    merged.setdefault("_enabled", any(merged[option] is True for option in games))
+    if merged != current:
+        with TemporaryDirectory(dir=target.parent) as folder:
+            temp = Path(folder, target.name)
+            write_json_file(temp, merged)
+            temp.replace(target)
 
 
 def migrate_config_file_keys(task_class_name: str, migrations: dict[str, str]) -> None:

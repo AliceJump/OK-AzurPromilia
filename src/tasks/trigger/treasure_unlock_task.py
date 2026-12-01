@@ -27,13 +27,10 @@
 
 from __future__ import annotations
 
-from ok import Box, CaptureException, TriggerTask
+from ok import Box
 
-from src.core.base_game_task import BaseGameTask
 from src.core.detector import PredicateDetector
-from src.core.game_window import matches_window_sample
 from src.data.feature_list import FeatureList
-from src.icons import Icons
 from src.image.treasure_band_detector import (
     DEFAULT_BAND_THRESHOLDS,
     BandThresholds,
@@ -49,10 +46,8 @@ BAND_X, BAND_Y, BAND_TO_X, BAND_TO_Y = 0.6797, 0.2324, 0.7021, 0.7778
 KEY_X, KEY_Y, KEY_TO_X, KEY_TO_Y = 0.630, 0.200, 0.700, 0.820
 
 
-class TreasureUnlockTask(BaseGameTask, TriggerTask):
+class TreasureUnlockGameplayMixin:
     """宝箱开锁任务：校准颜色条带后按钥匙位置逐个点击。"""
-
-    previous_trigger_config = "TreasureUnlockTriggerTask"
 
     # ── 状态 ──
     WAIT_TREASURE = "WAIT_TREASURE"
@@ -61,14 +56,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
     COMPLETION_CHECK = "COMPLETION_CHECK"
     FINISHED = "FINISHED"
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.name = self.tr("宝箱开锁")
-        self.description = self.tr("检测到开锁界面时，自动校准颜色条带并开锁。")
-        self.icon = Icons.Trigger
-        self.trigger_interval = 0.1
-        self._stalled_frame = None
-
+    def _init_treasure(self):
         self.default_config.update({
             "_校准稳定帧数": 5,
             "_校准位置容差": 3,
@@ -108,30 +96,13 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
         self._reset_detection_cache()
         return bool(self._find_treasure_key(frame) and self._detector().find(frame, self._roi()))
 
-    def run(self):
-        hwnd = getattr(self.hwnd, "hwnd", None)
-        try:
-            frame = self.executor.nullable_frame()
-            if frame is None or not self.can_input_in_foreground(hwnd):
-                return
-            if not self._lock_visible(frame):
-                self._stalled_frame = None
-                return
-            sample = self._track_sample(frame)
-            if matches_window_sample(self._stalled_frame, hwnd, sample) or not self.can_input_in_foreground(hwnd):
-                return
-            self._stalled_frame = None
-            self._unlock_chest(hwnd)
-        except CaptureException as error:
-            self.logger.warning(f"Capture interrupted: {error}")
-
     def _unlock_chest(self, hwnd):
         budget = float(self.config.get("_单次运行时长上限(秒)", 25.0))
         interval = max(0.02, float(self.config.get("_检测间隔(秒)", 0.08)))
 
         try:
             for frame in self.loop(budget, raise_if_time_out=False):
-                if not self.can_input_in_foreground(hwnd):
+                if not self._can_input(hwnd):
                     return
                 if frame is not None:
                     self._step(frame, hwnd)
@@ -143,7 +114,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
         finally:
             self._reset()
         frame = self.executor.nullable_frame()
-        if frame is not None and self.can_input_in_foreground(hwnd):
+        if frame is not None and self._can_input(hwnd):
             self._stalled_frame = (hwnd, self._track_sample(frame).copy())
 
     def _step(self, frame, hwnd):
@@ -244,7 +215,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
     def _click_band(self, band: Box, hwnd):
         """点击条带，并用「稳定消失」确认生效。"""
         frame = self.executor.nullable_frame()
-        if frame is None or not self._find_treasure_icon(frame) or not self.can_input_in_foreground(hwnd):
+        if frame is None or not self._find_treasure_icon(frame) or not self._can_input(hwnd):
             return
         self.click(band)
         # 预期结果：条带消失。判据本身只关心「还在不在」，

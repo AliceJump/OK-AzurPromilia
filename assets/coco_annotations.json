@@ -786,6 +786,32 @@
       ],
       "area": 6132,
       "iscrowd": 0
+    },
+    {
+      "id": 60,
+      "image_id": 2,
+      "category_id": 7,
+      "bbox": [
+        1154,
+        554,
+        31,
+        30
+      ],
+      "area": 930,
+      "iscrowd": 0
+    },
+    {
+      "id": 61,
+      "image_id": 3,
+      "category_id": 14,
+      "bbox": [
+        1154,
+        554,
+        31,
+        30
+      ],
+      "area": 930,
+      "iscrowd": 0
     }
   ],
   "categories": [
@@ -812,6 +838,11 @@
     {
       "id": 6,
       "name": "account_switch"
+    },
+    {
+      "id": 7,
+      "name": "interact_mining",
+      "supercategory": ""
     },
     {
       "id": 8,
@@ -841,6 +872,11 @@
     {
       "id": 13,
       "name": "menu_backpack",
+      "supercategory": ""
+    },
+    {
+      "id": 14,
+      "name": "interact_logging",
       "supercategory": ""
     },
     {

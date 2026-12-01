@@ -105,12 +105,9 @@ msgstr "辅助星结"
 msgid "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
 msgstr "星结辅助触发式任务：缔结星结时，光标指向目标出现可射击光圈，自动点击屏幕准心完成射击。"
 
+#: src/tasks/trigger/auto_minigame_task.py
 msgid "宝箱开锁"
 msgstr "宝箱开锁"
-
-#: src/tasks/trigger/treasure_unlock_task.py
-msgid "检测到开锁界面时，自动校准颜色条带并开锁。"
-msgstr "检测到开锁界面时，自动校准颜色条带并开锁。"
 
 #: src/tasks/trigger/treasure_unlock_task.py
 msgid "画调试框"
@@ -125,13 +122,21 @@ msgstr "完成家园每日任务"
 msgid "执行家园每日：收菜、做饭、喂饭"
 msgstr "执行家园每日：收菜、做饭、喂饭"
 
-#: src/tasks/trigger/auto_jenga_task.py
-msgid "自动祖赞卡之梯"
-msgstr "自动祖赞卡之梯"
+#: src/tasks/trigger/auto_minigame_task.py
+msgid "自动小游戏"
+msgstr "自动小游戏"
 
-#: src/tasks/trigger/auto_jenga_task.py
-msgid "检测到祖赞卡之梯界面自动完成。"
-msgstr "检测到祖赞卡之梯界面自动完成。"
+#: src/tasks/trigger/auto_minigame_task.py
+msgid "祖赞卡之梯"
+msgstr "祖赞卡之梯"
+
+#: src/tasks/trigger/auto_minigame_task.py
+msgid "音游"
+msgstr "音游"
+
+#: src/tasks/trigger/auto_minigame_task.py
+msgid "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游或宝箱开锁。"
+msgstr "检测到已启用的小游戏时，自动完成祖赞卡之梯、音游或宝箱开锁。"
 
 #: src/tasks/trigger/auto_jenga_task.py
 msgid "正在对准图腾"
@@ -154,14 +159,6 @@ msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁�
 msgstr "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
 
 #: src/tasks/trigger/auto_rhythm_task.py
-msgid "自动音游"
-msgstr "自动音游"
-
-#: src/tasks/trigger/auto_rhythm_task.py
-msgid "检测到音游界面时，自动演奏当前曲目。"
-msgstr "检测到音游界面时，自动演奏当前曲目。"
-
-#: src/tasks/trigger/auto_rhythm_task.py
 msgid "输入延迟 (ms)"
 msgstr "输入延迟 (ms)"
 
@@ -182,12 +179,40 @@ msgid "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
 msgstr "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
 
 #: src/tasks/trigger/auto_pickup_task.py
-msgid "自动拾取"
-msgstr "自动拾取"
+msgid "自动收集"
+msgstr "自动收集"
 
 #: src/tasks/trigger/auto_pickup_task.py
-msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
-msgstr "检测到可拾取提示时自动连按 F，直到提示消失。"
+msgid "按已启用的类别自动拾取、挖矿或砍树。"
+msgstr "按已启用的类别自动拾取、挖矿或砍树。"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "挖矿"
+msgstr "挖矿"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "砍树"
+msgstr "砍树"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "拾取"
+msgstr "拾取"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "挖矿黑名单"
+msgstr "挖矿黑名单"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "砍树黑名单"
+msgstr "砍树黑名单"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "拾取黑名单"
+msgstr "拾取黑名单"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
+msgstr "用换行、逗号或顿号分隔正则表达式。名称匹配任一规则时跳过。规则无效或名称识别不清时跳过当前目标。"
 
 #: src/gui/character_tab.py
 msgid "角色管理"
@@ -388,22 +413,6 @@ msgstr "自动战斗"
 #: src/tasks/trigger/auto_combat_task.py
 msgid "检测到进入战斗时自动战斗。"
 msgstr "检测到进入战斗时自动战斗。"
-
-#: src/tasks/trigger/tool_gathering_task.py
-msgid "自动挖矿"
-msgstr "自动挖矿"
-
-#: src/tasks/trigger/tool_gathering_task.py
-msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
-msgstr "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
-
-#: src/tasks/trigger/tool_gathering_task.py
-msgid "自动砍树"
-msgstr "自动砍树"
-
-#: src/tasks/trigger/tool_gathering_task.py
-msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
-msgstr "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
 
 #: src/tasks/onetime/commission_daily_task.py
 msgid "使用游戏内自动战斗"
