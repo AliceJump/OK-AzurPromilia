@@ -1,4 +1,4 @@
 interface:
-  display_name: "OK-AzurPromilia i18n"
-  short_description: "Sync OK-AzurPromilia task UI translations"
-  default_prompt: "Use $ok-script-i18n to update OK-AzurPromilia task UI translations with the repository tools."
+  display_name: "ok-ap i18n"
+  short_description: "Sync and review ok-ap task UI translations"
+  default_prompt: "Use $ok-script-i18n to update and verify ok-ap task UI translations with the repository tools."

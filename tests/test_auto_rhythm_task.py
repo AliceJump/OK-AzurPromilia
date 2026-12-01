@@ -11,7 +11,8 @@ import numpy as np
 
 from src.config import config
 from src.image.rhythm_detector import RhythmDetector, RhythmNote
-from src.tasks.trigger.auto_rhythm_task import AutoRhythmTask, RhythmPlayer
+from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
+from src.tasks.trigger.auto_rhythm_task import RhythmPlayer
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rhythm"
 
@@ -28,9 +29,9 @@ def task_harness():
     executor.nullable_frame.return_value = cv2.imread(str(FIXTURES / "blue_red.png"))
     executor.paused = False
     executor.exit_event = threading.Event()
-    task = AutoRhythmTask(executor, app)
+    task = AutoMinigameTask(executor, app)
     task._enabled = True
-    task.config = dict(task.default_config)
+    task.config = dict(task.default_config, 音游=True)
     return task
 
 
@@ -629,8 +630,8 @@ class TestRhythmTaskLifecycle(unittest.TestCase):
 
     def test_construct_and_registered(self):
         task = task_harness()
-        self.assertEqual(task.name, "自动音游")
-        self.assertIn(["src.tasks.trigger.auto_rhythm_task", "AutoRhythmTask"], config["trigger_tasks"])
+        self.assertEqual(task.name, "自动小游戏")
+        self.assertIn(["src.tasks.trigger.auto_minigame_task", "AutoMinigameTask"], config["trigger_tasks"])
 
     def test_double_down_before_either_up_and_disable_cleanup(self):
         task = task_harness()

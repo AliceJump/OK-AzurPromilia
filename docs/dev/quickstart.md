@@ -46,15 +46,39 @@ uv run python main_debug.py
 > 在主仓库根目录运行 `git -C ok_templates status --short`。若有本地改动，可先提交到自己的模板分支，或将改动另存到目录外后恢复干净工作区。
 > 等状态输出为空，执行 `git submodule deinit -- ok_templates`，再执行 `git pull`。更新后可将自己的模板改动合回。
 
-在调试版的模板页完成标注后，在临时工作树选择「压缩（已废弃）」导出到独立应用的 `assets`。
-核对并一起提交 `assets/coco_annotations.json` 和本次变动的 `assets/images/*.png`。
-拆分导出的 `assets/templates/` 裁图仅用于临时验证。模板名有变动时，勾选生成标签枚举，
-输出路径填 `FeatureList.py`。框架用输出文件名决定
-Python 类名，生成后在仓库根目录执行以下命令，即可通过 `self.wait_feature(FeatureList.xxx)` 使用新模板。
+### 截图与标注
+
+运行 `uv run --locked python main_debug.py`，连接游戏并打开需要识别的界面。等目标稳定后点击「开发 → 模板 → 截图」。游戏置前并取得新帧后，完整 PNG 会写入 `ok_templates/`。保留框外场景和内置 UID 遮挡。若提示置前或取帧失败，回到目标界面重试。
+
+双击模板页中的整图，或在 VS Code 的 ok-script-toolkit「标注管理」打开同一张图。框住稳定、能区分目标的区域，填写唯一的 `snake_case` 模板名并保存。源标注位于 `ok_templates/coco_annotations.json`。同一画面可标多个名字。更新既有模板时，先在编辑器里移除旧框或修改原框，保留任务代码引用的名字。
+
+### 导出运行时模板
+
+| 入口 | 操作 |
+| --- | --- |
+| 调试版模板页 | 点击「保存」，选「拆分（推荐）」和「assets（独立应用）」。模板名有增删改时勾选「生成标签枚举文件」，填 `FeatureList.py`。导出成功后在项目根运行 `Move-Item -LiteralPath FeatureList.py -Destination src/data/feature_list.py -Force`，保留框架按文件名生成的 `FeatureList` 类名。 |
+| VS Code 的 ok-script-toolkit | 在标注管理中发布 Template，选「拆分模板（推荐）」和主项目 `assets`。枚举路径及类名使用根目录 `ok-script-toolkit.json` 中的 `src/data/feature_list.py` 和 `FeatureList`。 |
+
+命令行也可从项目根目录重建拆分图和枚举。以下命令调用调试版所用的同一个导出器。
 
 ```powershell
-Move-Item -LiteralPath FeatureList.py -Destination src/data/feature_list.py -Force
+uv run --locked python -c "from ok.feature.FeatureSet import generate_templates; generate_templates('ok_templates/coco_annotations.json', 'assets/templates', generate_label_enmu='FeatureList')"
+if ($LASTEXITCODE -eq 0) {
+    Move-Item -LiteralPath FeatureList.py -Destination src/data/feature_list.py -Force
+}
 ```
+
+`assets/templates/` 中一个模板对应一张 PNG。例如 `interact_mining_1920x1080_1154_554.png` 是一张 31×30 的裁图，对应 1920×1080 原图上左上角为 (1154, 554) 的标注。运行时和插件均从文件名读取坐标，从 PNG 读取匹配框宽高。需要移动框时，在原图上编辑并重新导出，导出器会移除旧文件。任务通过 `self.find_one(FeatureList.interact_mining)` 等接口使用模板。
+
+### 验证改动
+
+在插件模板面板打开对应模板的原图，确认定位到刚保存的标注。内置模板页保存后会刷新识别缓存。从命令行或插件导出后，可重启调试应用，或在执行器线程调用 `feature_set.process_data()` 载入新资源。执行模板回归，再用受影响任务的截图验证识别行为。
+
+```powershell
+uv run --locked python -m unittest discover -s tests -p test_template_sources.py
+```
+
+提交本次涉及的整图、源 COCO、拆分图的增删以及枚举和调用处。发布包通过 `deploy.txt` 的 `assets` 条目携带运行时模板。仓库根目录 `AGENTS.md` 的「内置模板制作流程」列出了完整约束。[插件的模板导出与原图定位说明](https://github.com/AliceJump/ok-script-toolkit/blob/HEAD/docs/template-export.md)
 
 ## 6. 测试
 

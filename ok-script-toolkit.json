@@ -1,0 +1,9 @@
+{
+  "templates": {
+    "directory": "ok_templates"
+  },
+  "labelEnum": {
+    "path": "src/data/feature_list.py",
+    "name": "FeatureList"
+  }
+}

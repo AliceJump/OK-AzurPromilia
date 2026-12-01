@@ -10,17 +10,157 @@ from ok import og
 from ok.core import start_controller
 from ok.device.DeviceManager import DeviceManager
 from ok.ui.qt.tasks import config_form
+from ok.ui.qt.tasks.tasks_page import TaskDetail
 from ok.util import window as ok_window
+from ok.util.config import Config
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QApplication
 
 from src.config import config
 from src.core import game_window
 from src.gui.account_config_tab import AccountConfigTab, InMemoryConfig
-from src.patches import cascade_dropdown_patch
+from src.patches import cascade_dropdown_patch, task_config_lock_patch
 from src.tasks.onetime.commission_daily_task import CommissionDailyTask
+from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
+from src.tasks.trigger.auto_pickup_task import AutoPickupTask
+from src.tasks.trigger.auto_sprint_task import AutoSprintTask
 
 
 class TestFrameworkIntegration(unittest.TestCase):
+    def test_minigame_form_shows_options_for_each_enabled_game(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        task = AutoMinigameTask(Mock(), SimpleNamespace(tr=str))
+        values = InMemoryConfig(task.default_config, task.default_config)
+        form = config_form.ConfigForm(task, values, task.default_config, task.config_description, task.config_type)
+        rows = form.config_widget_by_key
+        self.assertEqual([key for key, row in rows.items() if not row.isHidden()], list(task.games))
+        for category, setting in (("音游", "输入延迟 (ms)"), ("宝箱开锁", "画调试框")):
+            rows[category].switch_button.click()
+            self.assertFalse(rows[setting].isHidden())
+            rows[category].switch_button.click()
+            self.assertTrue(rows[setting].isHidden())
+        form.deleteLater()
+        app.processEvents()
+
+    def test_collection_blacklists_expand_independently_and_keep_edits(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        with (
+            patch.object(config_form, "config_editor", config_form.config_editor),
+            patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
+        ):
+            cascade_dropdown_patch.install_cascade_dropdown_patch()
+            task = AutoPickupTask(Mock(), SimpleNamespace(tr=str))
+            values = InMemoryConfig(task.default_config, task.default_config)
+            form = config_form.ConfigForm(task, values, task.default_config, task.config_description, task.config_type)
+            form.resize(540, 640)
+            form.show()
+            app.processEvents()
+            editors = [form.config_widget_by_key[key] for key in ("挖矿黑名单", "砍树黑名单", "拾取黑名单")]
+            for editor in editors:
+                self.assertTrue(editor.text_edit.isHidden())
+                self.assertEqual(editor.header.arrowType(), Qt.ArrowType.RightArrow)
+            for editor in editors:
+                collapsed_height = editor.height()
+                header_x = editor.header.x()
+                editor.header.click()
+                app.processEvents()
+                self.assertEqual(editor.header.arrowType(), Qt.ArrowType.DownArrow)
+                self.assertFalse(editor.text_edit.isHidden())
+                self.assertGreater(editor.height(), collapsed_height)
+                self.assertEqual(editor.header.x(), header_x)
+                self.assertTrue(all(other.text_edit.isHidden() for other in editors if other is not editor))
+                editor.text_edit.setPlainText("商店")
+                editor.header.click()
+                form.update_config()
+                app.processEvents()
+                self.assertTrue(editor.text_edit.isHidden())
+                self.assertEqual(editor.height(), collapsed_height)
+                self.assertEqual(values[editor.key], "商店")
+            form.deleteLater()
+            app.processEvents()
+
+    def test_running_collection_blacklists_can_be_viewed_and_edited_only_when_unlocked(self):
+        app = QApplication.instance() or QApplication(["test", "-platform", "offscreen"])
+        with (
+            TemporaryDirectory() as folder, patch.object(Config, "config_folder", folder),
+            patch.object(config_form, "config_editor", config_form.config_editor),
+            patch.object(cascade_dropdown_patch, "_PATCH_INSTALLED", False),
+            patch.object(TaskDetail, "refresh", TaskDetail.refresh),
+            patch.object(task_config_lock_patch, "_PATCH_INSTALLED", False),
+        ):
+            cascade_dropdown_patch.install_cascade_dropdown_patch()
+            task_config_lock_patch.install_task_config_lock_patch()
+            task = AutoPickupTask(Mock(paused=False), SimpleNamespace(tr=str))
+            task.load_config()
+            task.config["_enabled"] = True
+            task.on_create()
+            task.running = True
+            detail = TaskDetail()
+            detail.show_task(task, is_trigger=True)
+            detail.resize(620, 740)
+            detail.show()
+            app.processEvents()
+            rows = detail.form.config_widget_by_key
+            for width in (430, 740):
+                detail.resize(width, 480)
+                app.processEvents()
+                window_size = detail.size()
+                editor = rows["挖矿黑名单"]
+                collapsed_height = editor.height()
+                other_height = rows["砍树黑名单"].height()
+                editor.header.click()
+                app.processEvents()
+                self.assertEqual(detail.size(), window_size)
+                self.assertGreater(editor.text_edit.y(), editor.header.geometry().bottom())
+                self.assertEqual(rows["砍树黑名单"].height(), other_height)
+                self.assertEqual(detail.form_scroll.horizontalScrollBar().maximum(), 0)
+                editor.header.click()
+                app.processEvents()
+                self.assertEqual(editor.height(), collapsed_height)
+            for category in ("挖矿", "砍树", "拾取"):
+                previous = task.config[category]
+                rows[category].switch_button.click()
+                self.assertFalse(rows[category].switch_button.isEnabled())
+                self.assertEqual(task.config[category], previous)
+                editor = rows[f"{category}黑名单"]
+                editor.header.click()
+                detail.refresh()
+                self.assertTrue(editor.text_edit.isVisible() and editor.text_edit.isEnabled())
+                self.assertTrue(editor.text_edit.isReadOnly())
+                app.sendEvent(editor.text_edit, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.NoModifier, "a"))
+                self.assertEqual(task.config[editor.key], "")
+                editor.header.click()
+                self.assertTrue(editor.text_edit.isHidden())
+            task.running = False
+            detail.refresh()
+            self.assertFalse(rows["拾取"].isEnabled())
+            self.assertFalse(detail.reset_button.isEnabled())
+            task.executor.paused = True
+            detail.refresh()
+            self.assertTrue(rows["拾取"].isEnabled())
+            self.assertTrue(detail.reset_button.isEnabled())
+            editor.header.click()
+            self.assertFalse(editor.text_edit.isReadOnly())
+            app.sendEvent(editor.text_edit, QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.NoModifier, "a"))
+            self.assertEqual(task.config[editor.key], "a")
+            task.executor.paused = False
+            detail.refresh()
+            self.assertTrue(editor.text_edit.isVisible() and editor.text_edit.isReadOnly())
+            reloaded = AutoPickupTask(Mock(), SimpleNamespace(tr=str))
+            reloaded.load_config()
+            self.assertEqual(dict(reloaded.config), dict(task.config))
+            other = AutoSprintTask(Mock(), SimpleNamespace(tr=str))
+            other.load_config()
+            other.running = True
+            detail.show_task(other, is_trigger=True)
+            self.assertFalse(detail.form.isEnabled())
+            other.running = False
+            detail.refresh()
+            self.assertTrue(detail.form.isEnabled())
+            detail.deleteLater()
+            app.processEvents()
+
     def test_native_launcher_passes_arguments_to_windows(self):
         for exe_name in ("AzurPromilia.exe", "AzurPromiliaJP.exe"):
             with TemporaryDirectory(prefix="Azur Promilia ") as directory:

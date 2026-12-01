@@ -15,7 +15,8 @@ from ok import CaptureException
 
 from src.config import config
 from src.image.jenga_detector import ASSETS, JengaDetector, JengaObservation, JengaPiece, _detail
-from src.tasks.trigger.auto_jenga_task import AutoJengaTask, JengaPlayer, _fit_figure_eight_phase
+from src.tasks.trigger.auto_jenga_task import JengaPlayer, _fit_figure_eight_phase
+from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
 
 FIXTURES = Path(__file__).parent / "fixtures" / "jenga"
 
@@ -48,9 +49,9 @@ def task_harness():
     executor.nullable_frame.return_value = cv2.imread(str(FIXTURES / "start.png"))
     executor.paused = False
     executor.exit_event = threading.Event()
-    task = AutoJengaTask(executor, app)
+    task = AutoMinigameTask(executor, app)
     task._enabled = True
-    task.config = dict(task.default_config)
+    task.config = dict(task.default_config, 祖赞卡之梯=True)
     return task
 
 
@@ -2191,7 +2192,7 @@ class TestJengaTask(unittest.TestCase):
         task.executor.interaction.send_key_down.assert_not_called()
 
     def test_registered(self):
-        self.assertIn(["src.tasks.trigger.auto_jenga_task", "AutoJengaTask"], config["trigger_tasks"])
+        self.assertIn(["src.tasks.trigger.auto_minigame_task", "AutoMinigameTask"], config["trigger_tasks"])
 
     @patch("win32gui.GetForegroundWindow", return_value=42)
     @patch("src.tasks.trigger.auto_jenga_task.time.sleep")

@@ -3,7 +3,7 @@
 import json
 import threading
 import unittest
-from itertools import count
+from itertools import count, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -16,18 +16,16 @@ from ok.feature.FeatureSet import FeatureSet
 from ok.util.config import Config
 
 from src.config import config
-from src.tasks.trigger.auto_jenga_task import AutoJengaTask
-from src.tasks.trigger.auto_rhythm_task import AutoRhythmTask
-from src.tasks.trigger.treasure_unlock_task import TreasureUnlockTask
+from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TREASURE_FRAME = FIXTURES.parents[1] / "ok_templates" / "screenshot_20260917_232643.png"
 JENGA = "jenga/new_hud.png"
 RHYTHM = "rhythm/blue_red.png"
 WORLD = "rhythm/world.png"
-TASK_SCENES = (
-    (AutoJengaTask, JENGA, "jenga/forest_jp_retry.png"),
-    (AutoRhythmTask, RHYTHM, "rhythm/hit_effect.png"),
+GAME_SCENES = (
+    ("祖赞卡之梯", JENGA, "jenga/forest_jp_retry.png"),
+    ("音游", RHYTHM, "rhythm/hit_effect.png"),
 )
 
 
@@ -41,56 +39,59 @@ class TestMinigameTriggers(unittest.TestCase):
         self.executor.device_manager.hwnd_window = SimpleNamespace(hwnd=42)
         self.app = SimpleNamespace(tr=str, debug=False, locale="zh_CN")
 
-    def task_for(self, task_class):
-        task = task_class(self.executor, self.app)
+    def minigame_task(self, *games):
+        task = AutoMinigameTask(self.executor, self.app)
         task.config = dict(task.default_config)
         task.enable()
         task.ensure_in_front = Mock()
+        for game in games:
+            task.config[game] = True
         return task
 
     def treasure_task(self):
         frame = cv2.imread(str(TREASURE_FRAME))
         self.assertIsNotNone(frame)
-        matching = config["template_matching"]
-        self.executor.feature_set = FeatureSet(
-            debug=False,
-            coco_json=matching["coco_feature_json"],
-            default_horizontal_variance=matching["default_horizontal_variance"],
-            default_vertical_variance=matching["default_vertical_variance"],
-            default_threshold=matching["default_threshold"],
-        )
+        self.executor.feature_set = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         self.executor.device_manager.supported_ratio = 16 / 9
         self.executor.method.height, self.executor.method.width = frame.shape[:2]
         self.executor.nullable_frame.return_value = frame
-        return self.task_for(TreasureUnlockTask), frame
+        return self.minigame_task("宝箱开锁"), frame
 
     def load_tasks(self):
         TaskManager(self.executor, self.app,
                     onetime_tasks=config["onetime_tasks"], trigger_tasks=config["trigger_tasks"])
         return {type(task): task for task in self.executor.trigger_tasks}
 
-    def test_registered_once_as_independent_persistent_triggers(self):
+    def test_minigames_share_one_persistent_trigger(self):
         with (
             TemporaryDirectory() as folder,
             patch.object(Config, "config_folder", folder),
             patch.object(og, "config", {}),
         ):
             tasks = self.load_tasks()
-            for task_class in (AutoJengaTask, AutoRhythmTask, TreasureUnlockTask):
-                task = tasks[task_class]
-                self.assertEqual([t for t in self.executor.trigger_tasks if t.name == task.name], [task])
-                self.assertNotIn(task.name, [t.name for t in self.executor.onetime_tasks])
-                self.assertIsInstance(task, TriggerTask)
-                self.assertFalse(task.enabled)
-                task.enable()
-
-            tasks[AutoJengaTask].disable()
-            tasks[AutoRhythmTask].config["输入延迟 (ms)"] = 83
+            games = tasks[AutoMinigameTask]
+            self.assertEqual(games.name, "自动小游戏")
+            self.assertIsInstance(games, TriggerTask)
+            self.assertFalse(games.enabled)
+            self.assertEqual([t for t in self.executor.trigger_tasks if t.name == games.name], [games])
+            self.assertNotIn(games.name, [t.name for t in self.executor.onetime_tasks])
+            removed = {"AutoJengaTask", "AutoRhythmTask", "TreasureUnlockTask"}
+            self.assertTrue(removed.isdisjoint(cls.__name__ for cls in tasks))
+            self.assertFalse(games.config["祖赞卡之梯"])
+            self.assertFalse(games.config["音游"])
+            self.assertFalse(games.config["宝箱开锁"])
+            self.assertIn("输入延迟 (ms)", games.config_type["音游"]["sub_configs"][True])
+            games.enable()
+            games.config["音游"] = True
+            games.config["宝箱开锁"] = True
+            games.config["输入延迟 (ms)"] = 83
             tasks = self.load_tasks()
-            self.assertFalse(tasks[AutoJengaTask].enabled)
-            self.assertTrue(tasks[AutoRhythmTask].enabled)
-            self.assertTrue(tasks[TreasureUnlockTask].enabled)
-            self.assertEqual(tasks[AutoRhythmTask].config["输入延迟 (ms)"], 83)
+            games = tasks[AutoMinigameTask]
+            self.assertTrue(games.enabled)
+            self.assertFalse(games.config["祖赞卡之梯"])
+            self.assertTrue(games.config["音游"])
+            self.assertTrue(games.config["宝箱开锁"])
+            self.assertEqual(games.config["输入延迟 (ms)"], 83)
 
     def test_upgrade_keeps_trigger_settings_and_falls_back_to_manual_settings(self):
         with (
@@ -107,24 +108,30 @@ class TestMinigameTriggers(unittest.TestCase):
                 Path(folder, f"{name}.json").write_text(json.dumps(settings), encoding="utf-8")
 
             tasks = self.load_tasks()
-            self.assertTrue(tasks[AutoRhythmTask].enabled)
-            self.assertEqual(tasks[AutoRhythmTask].config["输入延迟 (ms)"], 83)
-            self.assertFalse(tasks[AutoJengaTask].enabled)
-            self.assertEqual(tasks[AutoJengaTask].config["_input_lead_ms"], 37)
-            self.assertFalse(tasks[TreasureUnlockTask].enabled)
-            self.assertFalse(tasks[TreasureUnlockTask].config["画调试框"])
+            games = tasks[AutoMinigameTask]
+            self.assertTrue(games.enabled)
+            self.assertTrue(games.config["音游"])
+            self.assertEqual(games.config["输入延迟 (ms)"], 83)
+            self.assertFalse(games.config["祖赞卡之梯"])
+            self.assertEqual(games.config["_input_lead_ms"], 37)
+            self.assertFalse(games.config["宝箱开锁"])
+            self.assertFalse(games.config["画调试框"])
 
-            tasks[AutoRhythmTask].disable()
-            tasks[AutoRhythmTask].config["输入延迟 (ms)"] = 60
-            rhythm = self.load_tasks()[AutoRhythmTask]
-            self.assertFalse(rhythm.enabled)
-            self.assertEqual(rhythm.config["输入延迟 (ms)"], 60)
+            games.disable()
+            games.config["音游"] = False
+            games.config["祖赞卡之梯"] = True
+            games.config["输入延迟 (ms)"] = 60
+            games = self.load_tasks()[AutoMinigameTask]
+            self.assertFalse(games.enabled)
+            self.assertFalse(games.config["音游"])
+            self.assertTrue(games.config["祖赞卡之梯"])
+            self.assertEqual(games.config["输入延迟 (ms)"], 60)
 
     @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_polls_the_matching_gameplay_screen_only(self, foreground):
-        for task_class, active, retry in TASK_SCENES:
-            with self.subTest(task=task_class.__name__):
-                task = self.task_for(task_class)
+        for game, active, retry in GAME_SCENES:
+            with self.subTest(game=game):
+                task = self.minigame_task(game)
                 task.next_frame = Mock(return_value=screenshot(WORLD))
                 for name in (WORLD, "jenga/complete.png", RHYTHM if active == JENGA else JENGA):
                     self.executor.nullable_frame.return_value = screenshot(name)
@@ -138,11 +145,49 @@ class TestMinigameTriggers(unittest.TestCase):
                 self.assertEqual(task.next_frame.call_count, 2)
                 task.ensure_in_front.assert_not_called()
 
+    @patch("win32gui.GetForegroundWindow", return_value=42)
+    def test_enabled_games_dispatch_independently_on_the_same_task(self, foreground):
+        task, chest_frame = self.treasure_task()
+        task._place_totems = Mock()
+        task._play_song = Mock()
+        task._unlock_chest = Mock()
+        scenes = {"祖赞卡之梯": screenshot(JENGA), "音游": screenshot(RHYTHM), "宝箱开锁": chest_frame}
+        handlers = {"祖赞卡之梯": task._place_totems, "音游": task._play_song, "宝箱开锁": task._unlock_chest}
+        for flags in product((False, True), repeat=3):
+            task.config.update(zip(scenes, flags, strict=True))
+            for scene, frame in scenes.items():
+                with self.subTest(flags=flags, scene=scene):
+                    self.executor.nullable_frame.return_value = frame
+                    self.assertIsNone(task.run())
+                    for game, handler in handlers.items():
+                        self.assertEqual(handler.call_count, int(game == scene and task.config[game]))
+                        handler.reset_mock()
+
+    @patch("win32gui.GetForegroundWindow", return_value=42)
+    def test_disabling_a_game_before_its_session_frame_blocks_input(self, foreground):
+        task, chest_frame = self.treasure_task()
+        for game, frame in (("祖赞卡之梯", screenshot(JENGA)), ("音游", screenshot(RHYTHM)), ("宝箱开锁", chest_frame)):
+            with self.subTest(game=game):
+                task.config[game] = True
+                self.executor.nullable_frame.return_value = frame
+                # The executor can pause and resume while a new frame is pending.
+                def next_frame(game=game, frame=frame):
+                    task.config[game] = False
+                    return frame
+
+                task.next_frame = Mock(side_effect=next_frame)
+                self.executor.interaction.reset_mock()
+                with patch.object(task, "click") as click:
+                    task.run()
+                task.next_frame.assert_called_once()
+                click.assert_not_called()
+                self.executor.interaction.send_key_down.assert_not_called()
+
     @patch("win32gui.GetForegroundWindow")
     def test_absent_or_changed_foreground_never_starts_playback(self, foreground):
-        for task_class, active, _ in TASK_SCENES:
-            with self.subTest(task=task_class.__name__):
-                task = self.task_for(task_class)
+        for game, active, _ in GAME_SCENES:
+            with self.subTest(game=game):
+                task = self.minigame_task(game)
                 task.next_frame = Mock(return_value=screenshot(WORLD))
                 self.executor.nullable_frame.return_value = screenshot(active)
                 foreground.return_value = 99
@@ -160,9 +205,9 @@ class TestMinigameTriggers(unittest.TestCase):
 
     @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_frozen_frame_yields_until_motion_and_capture_failure_can_retry(self, foreground):
-        for task_class, active, resumed in TASK_SCENES:
-            with self.subTest(task=task_class.__name__):
-                task = self.task_for(task_class)
+        for game, active, resumed in GAME_SCENES:
+            with self.subTest(game=game):
+                task = self.minigame_task(game)
                 frame = screenshot(active)
                 world = screenshot(WORLD)
                 task.next_frame = Mock(side_effect=[frame] * 20 + [world])
@@ -189,7 +234,7 @@ class TestMinigameTriggers(unittest.TestCase):
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
     @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_jenga_runs_the_drop_and_stops_at_completion(self, foreground, player_type):
-        task = self.task_for(AutoJengaTask)
+        task = self.minigame_task("祖赞卡之梯")
         frame = screenshot("jenga/start.png")
         self.executor.nullable_frame.return_value = frame
         task.next_frame = Mock(side_effect=[frame, frame, screenshot("jenga/complete.png")])
@@ -213,7 +258,7 @@ class TestMinigameTriggers(unittest.TestCase):
     @patch("src.tasks.trigger.auto_rhythm_task.RhythmPlayer")
     @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_rhythm_dispatch_releases_held_key_if_focus_changes(self, foreground, player_type, watcher):
-        task = self.task_for(AutoRhythmTask)
+        task = self.minigame_task("音游")
         frame = screenshot(RHYTHM)
         self.executor.nullable_frame.return_value = frame
         task.next_frame = Mock(return_value=frame)

@@ -84,9 +84,8 @@ config = {
     "screenshots_folder": "screenshots",  # 截图存放目录, 每次重新启动会清空目录
     "gui_title": "ok-ap",  # 窗口名
     "template_matching": {  # 可选, 如使用OpenCV的模板匹配
-        "coco_feature_json": os.path.join("assets", "coco_annotations.json"),
-        # 内置运行模板通过 COCO 索引读取 assets/images 下的图集。
-        "default_horizontal_variance": 0.002,  # 默认x偏移, 查找不传box的时候, 会根据coco坐标, match偏移box内的
+        "template_folder": "assets/templates",
+        "default_horizontal_variance": 0.002,  # 未传 box 时，按原图标注位置向两侧扩展搜索范围
         "default_vertical_variance": 0.002,  # 默认y偏移
         "default_threshold": 0.8,  # 默认threshold
     },
@@ -112,10 +111,6 @@ config = {
         ["src.tasks.trigger.star_link_assist_task", "StarLinkAssistTask"],
         ["src.tasks.trigger.auto_sprint_task", "AutoSprintTask"],
         ["src.tasks.trigger.auto_pickup_task", "AutoPickupTask"],
-        ["src.tasks.trigger.auto_jenga_task", "AutoJengaTask"],
-        ["src.tasks.trigger.auto_rhythm_task", "AutoRhythmTask"],
-        ["src.tasks.trigger.treasure_unlock_task", "TreasureUnlockTask"],
-        ["src.tasks.trigger.tool_gathering_task", "AutoMiningTask"],
-        ["src.tasks.trigger.tool_gathering_task", "AutoLoggingTask"],
+        ["src.tasks.trigger.auto_minigame_task", "AutoMinigameTask"],
     ],
 }

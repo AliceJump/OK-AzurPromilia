@@ -13,7 +13,7 @@ from ok import Box
 
 from src.data.feature_list import FeatureList
 from src.image.treasure_band_detector import TreasureBandDetector
-from src.tasks.trigger.treasure_unlock_task import TreasureUnlockTask
+from src.tasks.trigger.auto_minigame_task import AutoMinigameTask
 
 FRAME_WIDTH, FRAME_HEIGHT = 1920, 1080
 ROI = Box(1305, 251, 43, 589)
@@ -62,7 +62,7 @@ class FakeGame:
 
 
 class TaskHarness:
-    """把 TreasureUnlockTask 从框架里剥出来：假时钟 + 假截图 + 假点击。"""
+    """把 AutoMinigameTask 从框架里剥出来：假时钟 + 假截图 + 假点击。"""
 
     def __init__(self, game: FakeGame, **config_overrides):
         self.game = game
@@ -72,8 +72,8 @@ class TaskHarness:
         executor = MagicMock()
         executor.device_manager.hwnd_window.hwnd = 42
         executor.nullable_frame.side_effect = game.frame
-        task = TreasureUnlockTask(executor, MagicMock())
-        task.config = {**task.default_config, "画调试框": False, **config_overrides}
+        task = AutoMinigameTask(executor, MagicMock())
+        task.config = {**task.default_config, "宝箱开锁": True, "画调试框": False, **config_overrides}
         task.can_input_in_foreground = lambda hwnd: hwnd == 42
 
         task.log_info = lambda message, notify=False: self.logs.append(str(message))
@@ -144,22 +144,22 @@ class TestCalibration(unittest.TestCase):
 
     def test_icon_starts_calibration(self):
         self.h.step()
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.CALIBRATING_BANDS)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS)
 
     def test_no_icon_stays_in_wait(self):
         self.game.has_treasure = False
         self.h.step()
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.WAIT_TREASURE)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.WAIT_TREASURE)
 
     def test_calibration_needs_enough_stable_frames(self):
         need = int(self.h.task.config["_校准稳定帧数"])
         self.h.step()  # 进入校准
         for i in range(need - 1):
             self.h.step()
-            self.assertEqual(self.h.task._state, TreasureUnlockTask.CALIBRATING_BANDS,
+            self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS,
                              f"第 {i + 1} 帧还不该完成校准")
         self.h.step()
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.UNLOCKING)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.UNLOCKING)
 
     def test_calibration_caches_all_bands(self):
         self.h.calibrate()
@@ -172,7 +172,7 @@ class TestCalibration(unittest.TestCase):
         self.h.step(4)
         self.game.bands.append((1316, 800, 19, 40))
         self.h.step(4)
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.CALIBRATING_BANDS,
+        self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS,
                          "数量变化后稳定计数应重置")
 
     def test_band_position_drift_resets_stability(self):
@@ -180,22 +180,22 @@ class TestCalibration(unittest.TestCase):
         self.h.step(4)
         self.game.bands[0] = (1317, 296, 16, 105)  # Y 从 286 → 296，超出容差 3
         self.h.step(4)
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.CALIBRATING_BANDS)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.CALIBRATING_BANDS)
 
     def test_small_jitter_within_tolerance_is_stable(self):
         """2px 抖动属于合理误差，不应打断校准。"""
         self.h.step(2)
         self.game.bands[0] = (1317, 288, 16, 105)  # Y 286 → 288，容差内
-        self.assertEqual(self.h.calibrate(), TreasureUnlockTask.UNLOCKING)
+        self.assertEqual(self.h.calibrate(), AutoMinigameTask.UNLOCKING)
 
     def test_calibration_timeout_returns_to_wait(self):
         self.h.step()
         self.game.bands = []  # 一直检测不到条带 → 必然超时
         for _ in range(200):
             self.h.step()
-            if self.h.task._state == TreasureUnlockTask.WAIT_TREASURE:
+            if self.h.task._state == AutoMinigameTask.WAIT_TREASURE:
                 break
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.WAIT_TREASURE)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.WAIT_TREASURE)
 
 
 class TestUnlocking(unittest.TestCase):
@@ -204,7 +204,7 @@ class TestUnlocking(unittest.TestCase):
     def setUp(self):
         self.game = FakeGame()
         self.h = TaskHarness(self.game)
-        self.assertEqual(self.h.calibrate(), TreasureUnlockTask.UNLOCKING)
+        self.assertEqual(self.h.calibrate(), AutoMinigameTask.UNLOCKING)
 
     def test_clicks_band_containing_key_center(self):
         self.game.key_center_y = 580  # 落在 552~605
@@ -220,7 +220,7 @@ class TestUnlocking(unittest.TestCase):
         self.game.key_center_y = 500  # 391~552 的缝隙
         self.h.step()
         self.assertEqual(self.game.clicks, [], "钥匙在缝隙里不该点击")
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.UNLOCKING)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.UNLOCKING)
 
     def test_no_key_does_not_click(self):
         self.game.key_center_y = None
@@ -283,14 +283,14 @@ class TestCompletionCheck(unittest.TestCase):
 
     def test_enters_completion_check_when_all_clicked(self):
         self._drain()
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.COMPLETION_CHECK)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.COMPLETION_CHECK)
 
     def test_reappearing_band_returns_to_unlocking(self):
         """完成确认期间条带又出现 → 回开锁，不能直接结束。"""
         self._drain()
         self.game.bands = [(1316, 552, 19, 53)]  # 之前那条其实没消掉
         self.h.step()
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.UNLOCKING)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.UNLOCKING)
         self.assertEqual([b.y for b in self.h.task._active_bands], [552])
 
     def test_finishes_only_after_stable_empty(self):
@@ -299,32 +299,32 @@ class TestCompletionCheck(unittest.TestCase):
         need = float(self.h.task.config["_完成确认时长(秒)"])
         for _ in range(200):
             self.h.step()
-            if self.h.task._state == TreasureUnlockTask.FINISHED:
+            if self.h.task._state == AutoMinigameTask.FINISHED:
                 break
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.FINISHED)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.FINISHED)
         self.assertGreaterEqual(self.h.now, need)
 
     def test_not_finished_before_duration_elapsed(self):
         self._drain()
         self.game.has_treasure = False
         self.h.step(2)  # 远不到 2.5 秒
-        self.assertNotEqual(self.h.task._state, TreasureUnlockTask.FINISHED)
+        self.assertNotEqual(self.h.task._state, AutoMinigameTask.FINISHED)
 
     def test_treasure_still_present_delays_finish(self):
         """宝箱 UI 还在 → 不会一到完成确认时长就立刻结束。"""
         self._drain()
         for _ in range(40):  # ≈3.2s，刚过 2.5s 但不到 2 倍上限
             self.h.step()
-        self.assertNotEqual(self.h.task._state, TreasureUnlockTask.FINISHED)
+        self.assertNotEqual(self.h.task._state, AutoMinigameTask.FINISHED)
 
     def test_treasure_still_present_eventually_finishes(self):
         """但也不能因为图标常驻就永远卡在完成确认里。"""
         self._drain()
         for _ in range(200):
             self.h.step()
-            if self.h.task._state == TreasureUnlockTask.FINISHED:
+            if self.h.task._state == AutoMinigameTask.FINISHED:
                 break
-        self.assertEqual(self.h.task._state, TreasureUnlockTask.FINISHED)
+        self.assertEqual(self.h.task._state, AutoMinigameTask.FINISHED)
 
 
 class TestPresenceAgainstOcclusion(unittest.TestCase):
@@ -364,7 +364,7 @@ class TestRunLoop(unittest.TestCase):
         h = TaskHarness(game)
         h.run_once()
         self.assertEqual(h.now, 0)
-        self.assertEqual(h.task._state, TreasureUnlockTask.WAIT_TREASURE)
+        self.assertEqual(h.task._state, AutoMinigameTask.WAIT_TREASURE)
         self.assertEqual(game.clicks, [])
 
     def test_run_resets_after_finish(self):
@@ -378,7 +378,7 @@ class TestRunLoop(unittest.TestCase):
         h.task.next_frame = next_frame
         h.run_once()
         self.assertEqual(game.clicks, [band[1] for band in BANDS])
-        self.assertEqual(h.task._state, TreasureUnlockTask.WAIT_TREASURE)
+        self.assertEqual(h.task._state, AutoMinigameTask.WAIT_TREASURE)
         self.assertEqual(h.task._calibrated_bands, [], "完成后应清空校准结果")
 
 

@@ -1,4 +1,4 @@
-"""Display grouped choices as submenus while keeping the native drop_down schema."""
+"""Extend the native config editor factory for grouped choices and collapsible text."""
 
 from functools import wraps
 
@@ -7,6 +7,8 @@ from ok.ui.qt.kit.buttons import Button
 from ok.ui.qt.tasks import config_form
 from ok.ui.qt.tasks.config_editors import ConfigEditor
 from PySide6.QtWidgets import QMenu
+
+from src.gui.collapsible_text_editor import CollapsibleTextEditor
 
 _PATCH_INSTALLED = False
 
@@ -47,6 +49,8 @@ def install_cascade_dropdown_patch():
         spec = (config_type or {}).get(key)
         if isinstance(spec, dict) and spec.get("type") == "drop_down" and spec.get("option_groups"):
             return GroupedDropDownEditor(config_desc, config, key, spec["option_groups"])
+        if isinstance(spec, dict) and spec.get("type") == "text_edit" and spec.get("collapsible"):
+            return CollapsibleTextEditor(config_desc, config, key)
         return original(config_type, config_desc, config, key, value, task)
 
     config_form.config_editor = config_editor

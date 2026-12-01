@@ -32,9 +32,7 @@ def draw_button(frame, rect, face, ink, glyphs):
 class TestClaimShop(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        tm = config["template_matching"]
-        cls.templates = FeatureSet(False, tm["coco_feature_json"], tm["default_horizontal_variance"],
-                                   tm["default_vertical_variance"], tm["default_threshold"])
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
 
     def setUp(self):
         self.empty = np.full((1080, 1920, 3), 240, np.uint8)

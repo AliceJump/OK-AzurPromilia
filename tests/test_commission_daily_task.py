@@ -32,11 +32,7 @@ SCREEN_PAIRS = {
 class TestCommissionButtons(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        options = config["template_matching"]
-        cls.templates = FeatureSet(
-            False, options["coco_feature_json"], options["default_horizontal_variance"],
-            options["default_vertical_variance"], options["default_threshold"],
-        )
+        cls.templates = FeatureSet(debug=False, coco_json=None, **config["template_matching"])
         cls.auto_off = cv2.imread(str(SCREENSHOTS / "screenshot_20260924_233956.png"))
         cls.battle = cv2.imread(str(SCREENSHOTS / "screenshot_20260924_235313.png"))
         cls.listing = cv2.imread(str(SCREENSHOTS / "screenshot_20260923_223434.png"))
