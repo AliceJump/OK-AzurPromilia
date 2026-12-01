@@ -304,11 +304,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             self._logged_in = True
             return True
         except PageNotFoundError:
-            if any(
-                self.handle_login(),
-                self.handle_confirm(),
-                self.handle_claim_popup(),
-            ):
+            if self.handle_login() or self.handle_confirm() or self.handle_claim_popup():
                 self.sleep(self.once_sleep_time)
             elif esc:
                 self.back()
@@ -355,6 +351,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         if not self._logged_in and self.find_one(
             feature=[FeatureList.login_out],
             mask_function=make_hsv_isolator(HSVRange.WHITE),
+            box=self.box_of_screen(0.92, 0.65, 0.99, 0.99),
         ):
             self.click(0.5, 0.5)
             return True
