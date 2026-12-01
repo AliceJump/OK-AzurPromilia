@@ -6,21 +6,27 @@
 
 Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `test_*.py`；类名保持 `PascalCase`。
 
-**框架版本锁定 `ok-script==2.0.6`**（`pyproject.toml` + `uv.lock` 为唯一来源）。
+**框架版本锁定 `ok-script==3.0.14`**（`pyproject.toml` + `uv.lock` 为唯一来源）。
 
 ### 目录职责
 
 | 目录 | 职责 |
 |------|------|
-| `main.py` / `main_debug.py` | 入口（Release / Debug）。启动前先装 `src/patches/` |
+| `main.py` / `main_debug.py` | 正式和调试入口。框架通过 `src/globals.py` 的 `my_app` 钩子安装项目补丁，CLI 共用此入口 |
 | `src/config.py` | ok-script 应用配置：窗口、OCR、模板匹配、任务与 Tab 注册 |
-| `src/core/base_game_task.py` | **任务基类**：暂停感知计时、配置迁移、异常处理、配置分组 |
+| `src/core/base_game_task.py` | **任务基类**：暂停感知计时、临时睡眠检查、配置迁移、异常处理、配置分组 |
 | `src/core/base_mixin/runtime_mixin.py` | 通用能力库：分辨率映射、点击验证、YOLO 检测、画面稳定判定、键鼠 |
 | `src/core/base_mixin/framework_override_mixin.py` | 用"同名覆写 + `super()`"扩展框架方法（不复制框架代码） |
 | `src/core/detector/` | **识别层**：把四类识别源（模板 / YOLO / OCR / 按钮）归一成统一判据 `Hit` / `Detector`，供 Action 生命周期编排使用 |
 | `src/core/config_migration.py` | 配置键迁移工具（改键名时使用，防丢用户配置） |
-| `src/core/global_config_store.py` | 本项目自建的全局配置（**不走框架的 `config['global_configs']`**） |
-| `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition`、`KeyConfig` |
+| `src/core/game_window.py` | 定位游戏窗口，手动截图时恢复窗口、确认前台焦点并获取新帧 |
+| `src/core/user_data.py` | 项目自行持久化的角色模板、账号覆盖和日常汇总路径 |
+| `src/char/` | 角色身份、专属动作 `BaseChar.do_perform()` 和切入条件 |
+| `src/combat/` | `meta.py` 的 `META` 字典声明默认调度器和三名队员。`Combat` 校验元数据与实机队伍，管理战斗生命周期和切人。`CombatState` 保存全队状态，`BaseScheduler` 定义调度接口，`DefaultScheduler` 决定默认行动和轮换，`TeamManager` 与 `CharFactory` 识别和实例化队员 |
+| `src/image/team_portraits.py` | 客户区队伍槽位裁剪、出战标记和头像相似度计算 |
+| `src/image/combat_hud.py`、`src/image/element_marks.py` | 战斗与技能 HUD、首领架势状态、全队元素印记计数 |
+| `src/data/char_templates.py` | 本机角色头像和 UUID 绑定索引的读写 |
+| `src/interaction/` | 窗口与键鼠：`GameInteraction`（自定义后台输入）、`Mouse`、`ScreenPosition` |
 | `src/image/` | 图像算法：`rotated_template`（旋转模板匹配）、`stability`（图像指纹）、`frame_processes`、`hsv_config`、`button_detector`（固定 Box 按钮检测，无 OCR）、`glow_target_detector`（可射击光圈，HSV+圆弧拟合）、`treasure_band_detector`（开锁颜色带，HSV+连通域）、`rhythm_detector`（音游音符及长条头尾）、`jenga_detector`（祖赞卡之梯的悬挂图腾与塔顶） |
 | `src/yolo/` | YOLO 模型注册（`models.py`）与 OpenVINO 推理 |
 | `src/tasks/onetime/` | 一次性任务 |
@@ -28,7 +34,7 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `src/tasks/test/` | 调试/测试任务 |
 | `src/tasks/daily/` | 多步骤任务的编排（四态统计、失败标记、分账号轮次、汇总报告） |
 | `src/tasks/account/` | 账号作用域配置存储 |
-| `src/gui/` | 自定义 Tab（全局配置页、账号配置页） |
+| `src/gui/` | 账号配置页和角色管理页 |
 | `src/patches/` | 启动补丁。**是对框架内部实现的猴子补丁，升级 ok-script 前必须逐个复核** |
 | `src/data/feature_list.py` | 模板名枚举（**由标注自动生成**，代码里不要写裸字符串模板名） |
 | `src/data/lang/` | `assets/lang/*.json` 的读取器 |
@@ -38,10 +44,161 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
 | `scripts/` `tools/` | 语言同步、PO 修复、lang 类型桩生成等工具 |
 | `tests/` | unittest 测试 |
 
+## 用户数据与实机配队
+
+只有本项目功能自行读写的持久化用户数据放入 `./user_data/`。角色头像和绑定在 `char/`，账号覆盖在
+`configs/account_scoped_overrides.json`，日常任务生成的汇总在 `reports/`。首次访问账号覆盖时，如果新文件尚未建立，
+存储层会迁入原先的 `./configs/account_scoped_overrides.json`。两个文件都存在时优先使用新文件，旧文件保留在原位。
+
+ok-script 维护安装根目录的 `configs/`（任务参数和界面设置）、`logs/`、`screenshots/`、`ok_tasks/` 和 `ok_import/`。
+任务参数的键迁移跟随框架的 `Config.config_folder`。可再生成的主题图标使用 `cache/icons/`。
+
+首次访问默认头像库时，如果 `user_data/char/` 尚未建立，会将旧目录 `user_data/chara/` 整体改名。
+两个目录并存时优先使用 `user_data/char/`。其中的 `<uuid>.png` 保存头像，`bindings.json` 的每项绑定使用如下格式。
+
+```json
+{
+  "4ff317f4-0464-4da6-9332-38103d631c6f": "Starborn",
+  "b37628cb-ad7f-430a-8bc9-90ea93613c76": "BaseChar"
+}
+```
+
+新截图里未识别的角色和用户选择的「默认」都绑定到 `BaseChar`。旧索引中的 `null`、`unknown` 和旧基类名
+都按基类读取，下一次保存索引时统一写为 `BaseChar`。
+同一角色可以对应多个外观，也可以在任一槽位出现。
+新增角色时，在 `src/char/` 下的角色模块中定义公开、可实例化的 `BaseChar` 子类，例如 `starborn.py` 中的 `Starborn`。
+`CharFactory` 启动时发现这些类。角色管理的下拉框、新绑定和战斗实例化共用这份名单，类名作为跨语言的稳定标识写入 JSON。
+在角色类上声明中文 `display_name` 属性并补齐六种语言的 gettext 翻译。
+如果旧模板绑定的角色缺少内置专属类，「全部模板」仍显示原绑定，默认战斗使用 `BaseChar`。用户可以直接在模板所在行编辑并保存新的绑定，当前队伍中使用同一 UUID 的槽位会同步更新。
+角色名可对照[国服角色公告](https://azurpromilia.manjuu.com/home/news/detail/912772234182004736)和[日服角色介绍](https://azurpromilia.jp/character)。
+
+角色管理页和 `Combat.load_chars()` 共用 `TeamManager`。它从同一帧按游戏客户区比例裁剪三个槽位，
+用 OpenCV 逐槽比较本机模板。只有用户点击截图才会录入新模板。专属角色模板的识别阈值为 0.82，基类模板的复用阈值为 0.98。
+截图相似度达到 0.98 时复用已有头像文件，其他新外观单独分配 UUID。基类槽位统一显示「默认」，角色识别置信度为 0。
+每个 `Combat` 独立持有队员实例。游戏内切换队伍后，下一次加载重新读取三个槽位和当前绑定。
+
+用户点击截图或使用截图快捷键时，在实际执行采集的线程调用 `capture_manual_frame(device_manager)`。
+它会先将当前连接的游戏窗口置前并读取新帧，取帧期间失焦会取消保存。框架连接面板、诊断工具和模板页的手动入口在
+`src/patches/manual_screenshot_patch.py` 接入这一规则。任务自动识别和异常留图沿用当时的帧。
+
+## 战斗状态与调度
+
+在触发任务里启用「自动战斗」后，手动进入战斗即可接管。实机可从 F4 的「日常委托」选择「结晶萃取」或「首领挑战」，进入单人挑战，再走到调查点。
+
+一次性任务和触发式任务从 `src.combat` 导入 `Combat` 和内置的 `META`，通过 `Combat(self, META)` 创建默认战斗。
+内置判据识别委托倒计时或敌方血条，入战还需确认队伍 HUD。技能演出期间可短暂丢失 HUD，恢复后校验出战槽位再发出下一次输入。
+宿主可以实现 `detect_in_combat()`，或通过构造函数传入同名回调来覆盖内置判据。
+调用 `combat.combat_once()` 执行一场战斗，传入 `wait_combat_time` 可先等待入战。入战确认并完成实机配队校验后，`Combat` 调用 `META["scheduler"](combat)` 创建本场调度器，再调用它的 `run()`。
+调度和角色收尾期间，`combat.scheduler` 可读取本场实例。退出后该属性恢复为 `None`。同一个 `Combat` 下一次成功入战时会创建新的调度器。
+取帧、暂停感知计时和键鼠输入使用传入的任务。战斗期间，框架的睡眠检查也能中断正在执行的动作。
+
+`combat_once()` 的布尔返回值表示是否入战。每次调用结束后，`combat.last_result` 保存不可变的 `CombatResult`，
+包含 `entered`、`outcome`、`reason` 和入战后的活跃秒数 `duration`。调用前初始值为 `None`。
+`CombatOutcome` 可区分未入战（`NOT_ENTERED`）、检测到脱战（`ENDED`）、调度器提前返回（`SCHEDULER_RETURNED`）、
+切换超时（`SWITCH_TIMEOUT`）、阵亡（`CHAR_DEAD`）、停用（`TASK_DISABLED`）和异常中断（`INTERRUPTED`）。
+发生异常时也会记录结果，原来的异常照常传给宿主。委托是否通关以游戏的目标或结算画面为准。
+
+`combat.state` 是本队唯一的战斗状态，每个队员的 `char.state` 都指向它。`current_index` 标记出战槽位，
+`slots[i]` 记录该槽位最近的切出、切入、`perform()` 开始和完整行动结束时间，动画冻结记录由全队共用。
+`combat.frames()` 在每个调度帧同步队伍 HUD 并检查脱战。需要在动作中途读取最新出战角色时，可用新帧调用
+`combat.update_state(frame)`。一次确认会用同一时刻更新切出和切入双方，HUD 短暂消失时保留上次确认的槽位。
+`combat.switch_to(target)` 负责按键、等待和确认，返回时全队已能读到切换结果。
+
+`combat.state.element_marks` 按元素保存数量。火、水、冰、风、木、地、雷、光、暗依次对应
+`fire`、`water`、`ice`、`wind`、`wood`、`earth`、`lightning`、`light`、`dark`。九个键始终存在，缺少的元素为 0。
+血条上方每颗小球计一层，带罗马数字 V 的大球计五层。入战时直接读取，后续按元素用连续两次读数确认变化。
+角色演出遮住队伍 HUD 时保留上次确认的印记，脱战时清零。
+
+首领架势条显示 FURY 时 `combat.state.boss.fury` 为真，显示 BREAK 时 `combat.state.boss.broken` 为真。
+首领血条可见，并出现带 F 键帽的金色破盾图标时，`combat.state.boss.can_break_shield` 为真。进入击破状态或队伍 HUD 消失时关闭破盾提示。
+`DefaultScheduler.run()` 在看到提示的当前帧优先按 F，连招、切人等待和战斗睡眠检查均可触发。提示持续时每隔至少 0.35 秒重试，消失后继续原动作。
+
+`DefaultScheduler.step()` 调用出战角色的 `perform()`，动作返回后选择下一位。
+它排除优先级为 `SwitchPriority.NO` 的队员，在最高优先级中优先选择切人冷却已结束、最久未上场的角色。
+
+`combat.allies_acted_since(char, since, predicate=None)` 查询其他队友是否全部在指定时间之后完成过行动，
+可用 `predicate=lambda ally: not ally.defer_opening` 只等待先手队友。没有符合条件的队友时返回 `True`。
+末音和小玉以自己的 `last_perform_end` 作为每轮的起点，米蒂使用先手队友过滤。
+
+角色动作均在当前出战者的可操作帧执行。自定义角色可以直接使用以下接口。
+
+| 角色方法 | 输入与返回值 |
+|----------|--------------|
+| `skill_ready(key, *, frame=None)` | 查询小写 `r`、`e`、`q`。传入已有帧时只读该帧，新取帧时等待当前角色可操作。 |
+| `cast_skill(key)`、`cast_skill_once(key, *, settle=0.35)` | 两者均使用角色的 `skill_ready` 判定。前者可重试并返回是否确认施放。后者最多发一次键，观察后摇期间的图标，返回 `SkillCastResult.NOT_SENT`、`SENT` 或 `CONFIRMED`。布尔判断和 `.sent` 都表示已发键，末音据此接续普攻，让两层 E 分别施放。 |
+| `normal_attack(count=1, *, interval=None, down_time=None)` | 默认短按左键 0.045 秒，各段和末段后默认等 0.28 秒。角色可以覆盖 `ATTACK_DOWN_TIME`、`ATTACK_INTERVAL`，单次立即交回控制可传 `interval=0`。 |
+| `hold_attack(duration, *, settle=0)` | 保持左键指定秒数并等待后摇。切人、失去队伍 HUD、破盾抢占或输入设备重连时提前松开，异常也通过原输入设备释放。 |
+| `dodge()`、`jump()`、`block()` | 分别短按左 Shift、空格和鼠标右键。布尔值表示是否向当前出战者发出了输入，格挡是否命中取决于敌人的攻击时机。 |
+| `wait_action(duration=0)` | 等到指定的活跃时长过去，且 HUD 确认仍是当前角色时返回 `True`。适合技能后摇和连招衔接。 |
+
+`BaseChar` 与星临者依次使用就绪的 R、E、Q，根据充能环和冷却秒数确认施放。涂山小玉使用同一套技能顺序。
+在角色管理中将头像绑定为「涂山小玉」后，每轮先由另外两名队员各完成一次行动，再切入小玉。开战时小玉已经在场也会先让队友行动。
+小玉打完技能后用普攻衔接长按重击积攒缘结值。缘结值满 100 点或星决技施放成功都能触发「与君结缘」，蓄能中星决技转为就绪也会施放。
+效果生效后粉色扇面逐渐合拢，小玉持续短按普攻至效果结束。扇子受特效遮挡时，按已确认生效的时间和最后可见的开度等待。整场未触发时，小玉会持续攻击到脱战。[涂山小玉技能说明](https://wiki.biligame.com/ap/涂山小玉)
+自定义打法从 `src.combat` 导入所需的基类。
+
+| 继承的类 | 实现或覆写的方法 | 适用场景 |
+|----------|------------------|----------|
+| `BaseScheduler` | `run()` | 唯一的抽象方法。接管整场流程，按需迭代 `self.combat.frames()`，自行决定破盾时机 |
+| `DefaultScheduler` | `choose_opener(current)` | 每场第一次行动时选择首发。返回当前队员可直接开打，返回另一名队员则先等待 HUD 确认切换。 |
+| `DefaultScheduler` | `choose_switch_target(current)` | 调整轮换顺序，沿用角色的专属动作和自动破盾 |
+| `DefaultScheduler` | `step()` | 由默认循环优先处理破盾，再逐帧执行自定义技能、按键或切人 |
+| `DefaultScheduler` | `try_break_shield()` | 自定义破盾响应，返回 `True` 时本帧跳过常规动作 |
+
+旧脚本中直接配置或实例化 `BaseScheduler` 的位置改用 `DefaultScheduler`。依赖默认循环的子类也改为继承 `DefaultScheduler`，包括通过 `super().run()` 调用默认循环的写法。
+迁移已有打法时，把战前直接赋给 `combat.scheduler` 的实例改为在 `META["scheduler"]` 中配置类或工厂。移除调度方法原有的 `combat` 形参，方法内通过 `self.combat` 访问当前战斗。
+
+### 自定义战斗元数据
+
+自定义战斗的 `meta.py` 只声明一个 `META` 字典。调用 `Combat(task, META)` 时会校验两个必填键。
+
+- `scheduler` 填写可实例化的 `BaseScheduler` 子类（内置值为 `DefaultScheduler`），或接收一个 `combat` 参数并为它返回全新调度器的工厂，例如 `lambda combat: ComboScheduler(combat, skill="e")`。自定义构造函数调用 `super().__init__(combat)` 后，可以通过 `self.combat` 读取已就绪的队伍，在实例中保存本场角色引用和连招进度。
+- `chars` 包含三项。具名项可以是内置角色类或该角色的自定义子类。直接继承 `BaseChar` 的独立实现按类名匹配已有头像绑定。每个 `None` 接受任意队员，使用识别出的内置类，未知头像使用 `BaseChar`。一人或两人队伍包含所有具名队员时也可使用这份元数据。
+
+同一稳定角色只能声明一次，包括为同一角色编写的不同子类。加载队伍时，缺少必需队员、重复识别同一角色或两个槽位命中同一未命名头像模板，都会在调度开始前抛出 `CombatTeamError`。
+调度器用 `combat.require_char(角色类或稳定名)` 取得队员，再用 `combat.switch_to(队员)` 切换。角色的 `index` 始终对应实机 HUD 槽位，队伍换序后仍可复用同一份调度。
+
+例如，在自定义战斗包的 `rotation.py` 中实现动作与调度器。
+
+```python
+from src.char.starborn import Starborn
+from src.combat import DefaultScheduler
+
+
+class SkillStarborn(Starborn):
+    def do_perform(self):
+        if self.cast_skill_once("e").sent:
+            self.normal_attack(2)
+
+
+class SkillScheduler(DefaultScheduler):
+    def choose_opener(self, current):
+        return self.combat.require_char(SkillStarborn)
+```
+
+同包的 `meta.py` 导入这两个类。
+
+```python
+from .rotation import SkillScheduler, SkillStarborn
+
+META = {
+    "scheduler": SkillScheduler,
+    "chars": (SkillStarborn, None, None),
+}
+```
+
+在任务中导入这份 `META`，调用 `Combat(self, META).combat_once()` 即可执行。内置战斗检测支持委托和野外敌人血条。
+
+## 小游戏触发任务
+
+框架轮流调用已启用小游戏的 `run()`。每次调用先检查当前帧，界面不匹配就立即返回。
+识别到对应玩法后，该任务在本次调用中持续处理后续帧。玩法结束或前台窗口改变时，把执行权交还给框架。
+
 ## 花瓣音游：自动演奏
 
-在触发任务中启用「自动音游」，按 F 进入花瓣音游后自动接管，结束后自动释放按键。
-蓝色用 Q、红色用 E、紫色同时按 Q/E；长条持续按住至尾部经过判定点。
+在「触发任务」中开启「自动音游」。脚本运行时，在游戏前台按 F 进入花瓣音游，
+任务识别到演奏界面后自动演奏，结束后释放按键。可在该开关的设置中调整「输入延迟 (ms)」。
+蓝色用 A、红色用 D、紫色同时按 A/D；长条持续按住至尾部经过判定点。
 游戏需要保持前台，程序和游戏的权限等级应一致。
 
 - `src/image/rhythm_detector.py`：三枚说明图标作为界面闸门。游戏 Canvas 保持等比缩放，
@@ -66,13 +223,13 @@ Python 模块文件统一用 `snake_case.py`，`tests/` 中的测试文件用 `t
   避免固定像素截止线随速度改变有效时间窗。
   游戏在长条松开后才推进当前音符，因此长按结束前不输入下一枚音符，无论它是什么颜色；
   根据已拟合的下一枚音符预留 45 ms 松键间隙。连续按下至少间隔 60 ms，
-  避免相邻 Q/E 单键被游戏合成为紫色双键；重触发时保留至少 15 ms 抬起态。
+  避免相邻 A/D 单键被游戏合成为紫色双键；重触发时保留至少 15 ms 抬起态。
   长度和短/长分类通过多帧确认，单帧背景粘连或身体缺失不能改写已确认的长按。
   演奏期间通过 `self.loop` 独占任务循环，定时等待可由停止事件打断。
 - `src/patches/capture_timestamp_patch.py`：为 WGC 保留 `SystemRelativeTime`，100 ns 单位转为
   与 `perf_counter` 一致的 QPC 秒数。时间戳在取帧锁内与返回画面配对，按调用线程保存，
   避免截图预览覆盖任务正在使用的观测时间；取帧失败时清除旧时间戳。
-  补丁针对锁定的 ok-script 2.0.6，升级时复核截图生命周期；
+  补丁针对锁定的 ok-script 3.0.13，升级时复核截图生命周期；
   其它截图方式使用截图耗时的中点估计，无法保证相同的时序精度。
 - 停用、暂停、失焦、退出、截图中断和异常均清理持键；清理直接调用交互层，避免框架
   `check_enabled()` 在停用后阻止 key-up。看门线程只负责终止输入，不截图也不按新键。
@@ -96,16 +253,18 @@ Good / Normal / Miss / Wrong 全部为 0，总完成度 99.86%；另用 WGC 实�
 2026-09-28 的较早候选已完成 88.3 秒、20/20、零 Miss 的实机投放；随后仍发现
 其他轮次的 Miss 和超时，不能将这一轮作为当前实现稳定通过的证明。
 当前候选及不同分辨率、截图方式的整轮验收记录见上述文档。
+日服 1920×1080 森林关卡经 ok MCP 实测，重试后从 0/12 连续运行约 49 秒，完成 12/12 并获得三星，9 次 Perfect、3 次 Good。
 
-在触发任务中启用「自动祖赞卡之梯」，手动进入玩法并保持游戏前台。任务根据画面
-自动对齐、放置。界面消失、暂停、失焦、窗口重建、截图中断或分辨率改变时结束当前跟踪会话，
-保留触发任务的启用状态；画面恢复或重新进入玩法后重新采样当前图腾和塔顶。
+在「触发任务」中开启「自动祖赞卡之梯」。脚本运行时，在游戏前台进入玩法，任务会自动对齐并放置图腾。
+界面消失、暂停、失焦、窗口重建、截图中断或分辨率改变时结束当前跟踪会话。
+开关启用期间，画面恢复或重新进入玩法后会自动接管。
 每次接管与会话退出都清除旧塔顶高度、造型、运动轨迹和会话模板，支持完成后重开、
 中途启用及程序重启后接管。手动停用或退出程序时结束任务，停用及异常均释放按键；
 窗口重连时仍通过原交互对象释放已按下的键。
 不负责从大世界寻找玩法入口、选择模式或重开结算画面。
 
-- `src/image/jenga_detector.py`：匹配顶部操作图标，并检查右下角动画星星的颜色占比，确认玩法界面。
+- `src/image/jenga_detector.py` 在新版画面上检查左下星星，并通过右上计数牌或右侧按键确认玩法。
+  日服重试后可能隐藏按键提示，计数牌仍然可见。按键搜索区域覆盖中文和日文排版。旧版继续匹配顶部按键和右下星星。
   用鸟与图腾的空间关系确认悬挂状态，用图腾细节模板寻找最高承接面，坐标归一至
   1920×1080。灰度高通过滤模糊背景，并比较同帧前景的纹理密度，防止模糊栏杆进入
   模板缓存。模板覆盖尺度与小角度晃动；未知悬挂造型尝试
@@ -168,12 +327,12 @@ Good / Normal / Miss / Wrong 全部为 0，总完成度 99.86%；另用 WGC 实�
   每次释放后从两幅不同且有效的画面确认 Perfect / Good / Miss。只有成功判定才将释放造型
   作为新塔顶；Miss 或判定缺失时保留已验证的图形模板，重新识别实际承接面并重新采样运动，
   清除未完成的释放锁定。连续识别缺失超过一个鸟轨道周期时清理跟踪约束重新定位，
-  不因旧塔顶造型或高度约束一直等待。取帧异常不会停用触发任务；无单轮超时或失败锁定。
+  不因旧塔顶造型或高度约束一直等待。取帧异常时结束本次任务；无单轮超时或失败锁定。
   已排定的按键在暂停恢复、停用再启用或截图/交互对象更换后取消，避免旧预测继续投放。
   成功放置后，新一块需有消失重现、足够横移或双帧成功判定的证据，且释放后至少等待 0.8 秒，
   避免重复按键。判定轮询已消耗消失画面时，不再要求新块远离旧释放坐标。
   Miss / 判定缺失后的重新接管仍需至少两秒的新轨迹，不能立即再次放置。
-- 实际截图的操作提示为 **F / 鼠标左键**，任务使用全局 `Interact Key` 对 F 的映射。
+- 游戏提示可按 **F** 或鼠标左键，任务使用默认交互键 **F**。
   不照搬资料包 demo 的空格键、十层目标或 88 px/m；截图包含 `0/20`、`2/20`、
   `19/20`，任务也不把这些分数当作固定层数或结束条件。
 - `_input_lead_ms=45` 保留原有图像运动时序补偿的语义，包含输入与刚体渲染插值的影响；
@@ -240,10 +399,10 @@ TreasureBandDetector.hit_by_center_y(bands, 580)  # 钥匙 center_y 落在哪条
 
 ### 开锁任务 `src/tasks/trigger/treasure_unlock_task.py`
 
-触发式任务，状态机跨 `run()` 调用保持：
+在「触发任务」中开启「宝箱开锁」。脚本运行且游戏在前台时，同时识别到宝箱、钥匙和可操作条带才会自动接管。每次开锁都会重新校准。
 
 ```text
-WAIT_TREASURE ──treasure_icon──> CALIBRATING_BANDS ──连续多帧稳定──> UNLOCKING
+WAIT_TREASURE ──宝箱、钥匙和条带可见──> CALIBRATING_BANDS ──连续多帧稳定──> UNLOCKING
                                                                         │
                               钥匙 Y 命中缓存 bbox → 点击 → 稳定消失 → 移出 active
                                                                         ↓
@@ -493,7 +652,7 @@ star_link_icon 存在? ──否──> 返回（不在星结界面，不干预�
 
 ### 用 `_` 前缀隐藏调优项
 
-框架的渲染逻辑是 `if not key.startswith('_')`（`ok/ui/qt/tasks/ConfigCard.py`），
+框架的渲染逻辑是 `if not key.startswith('_')`（`ok/ui/qt/tasks/config_form.py`），
 所以**键名以 `_` 开头就不会出现在 UI 上**，但：
 
 - 键仍在 `default_config` 里 → 默认值保留，`configs/*.json` 里仍会写入，仍可从日志恢复
@@ -508,7 +667,7 @@ star_link_icon 存在? ──否──> 返回（不在星结界面，不干预�
 
 ### 调试任务只在 debug 模式露面
 
-框架的三个任务列表（`OneTimeTaskTab` / `TriggerTaskTab` / `ScheduleTaskTab`）都会用
+框架的任务列表和计划任务页（`TasksPage` / `ScheduleTaskTab`）都会用
 `getattr(task, 'visible', True)` 过滤，所以纯调试任务在 `__init__` 里写：
 
 ```python
@@ -561,6 +720,13 @@ python tools/gen_lang_stubs.py          # 重新生成 src/data/lang/_lang_typed
 python scripts/lang_fill_missing.py     # 补全 assets/lang/*.json 缺失语言（--dry-run 可预览）
 python tools/repair_po_locales.py --apply   # 修复 .po 中语言写错的条目
 ```
+
+### 每日委托名称的来源
+
+委托配置和账号覆盖保存国服关名。选关时，列表与详情标题都匹配该关已核实的各服名称，因此脚本界面和游戏可以使用不同语言。OCR 数据在 `assets/lang/commission.json`，下拉菜单的本地化名称在 gettext 目录中。待核实的语言节点留空。
+
+- 日服 20 项均来自日服客户端版本 `3273853` 的 `dungeon_material` 表。多个难度共用一个关名，中日对应也经双语原文核对。[日服客户端原文镜像](https://github.com/KiboTL/text/blob/e2f4a7b7e076693e7c54ddc0cec5a2b29aaac31e/official/table/dungeon_material.jsonl) · [中日对照语料](https://github.com/Airbone2107/AzurPromiliaVietnameseTranslation/blob/42d7e7792dcca08037278ceaeddc1cae3f776dc4/cn_jp_vi_corpus.json)
+- 日服「千錘百錬」在小字号截图中会被 OCR 读成「千鍾百錬」。仅该关的匹配规则接受这个字形，菜单显示客户端原文。[Game8 日服选关截图](https://img.game8.jp/13279998/6dcb93730b4c3103ded4366ade9ba055.webp/original)
 
 ## 测试
 

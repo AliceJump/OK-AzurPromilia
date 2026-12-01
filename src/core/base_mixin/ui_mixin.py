@@ -13,12 +13,21 @@ logger = Logger.get_logger(__name__)
 class UIMixin:
     """UI 路由导航 Mixin，提供基于 Page 拓扑的状态检测与跳转能力。"""
 
+    once_sleep_time = 1.5
+
     def ui_page_appear(self, page: Page | str) -> bool:
         """检查当前帧是否匹配指定页面的特征。"""
         target_page = Page.get(page)
-        if target_page.check_feature is None:
+        features = target_page.check_feature
+        if features is None:
             return False
-        return bool(self.find_one(target_page.check_feature, **target_page.check_kwargs) is not None)
+        check_kwargs = dict(target_page.check_kwargs)
+        if target_page.relative_box is not None:
+            # find_one 的 box 使用像素坐标，需按当前画面尺寸转换。
+            check_kwargs["box"] = self.box_of_screen(*target_page.relative_box)
+        if isinstance(features, (list, tuple)):
+            return any(self.find_one(feature, **check_kwargs) is not None for feature in features)
+        return self.find_one(features, **check_kwargs) is not None
 
     def ui_goto(
         self,
@@ -32,7 +41,7 @@ class UIMixin:
         Args:
             destination: 目标页面实例或页面名称。
             time_out: 最大导航超时时间（秒）。
-            interval: 页面切换动作后的防抖等待时间（秒）。默认读取 self.once_sleep_time 或 1.0。
+            interval: 页面切换动作后的防抖等待时间（秒），默认为 1.5。
             page_not_found_tolerance: 连续无法识别当前所在页面的最大容忍时间（秒）。
                 超过此时间仍未能匹配任何已注册页面时抛出 PageNotFoundError。
 
@@ -48,7 +57,7 @@ class UIMixin:
 
         Page.init_connection(dest_page)
         if interval is None:
-            interval = getattr(self, "once_sleep_time", 1.0)
+            interval = self.once_sleep_time
 
         logger.info(f"UI goto destination: {dest_page}")
         page_not_found_time = None

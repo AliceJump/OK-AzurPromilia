@@ -2,7 +2,7 @@
 
   <img src="icons/icon.png" alt="ok-ap logo" width="160" />
 
-  <h1>OK-AzurPromilia</h1>
+  <h1>ok-ap</h1>
 
   <p>QQ群 1121173471</p>
 
@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="平台" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python 版本" />
-    <img src="https://img.shields.io/badge/ok--script-2.0.6-orange" alt="ok-script 版本" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.14-orange" alt="ok-script 版本" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="许可证" />
   </p>
 
@@ -41,16 +41,25 @@
 「截图 → 图像识别 → 模拟键鼠」的游戏自动化框架，`ok-ap` 在此之上提供旅瑶这一款游戏所需要的
 应用配置、任务与游戏特化实现。
 
+### 角色管理与用户数据
+
+游戏中显示队伍头像时，在「角色管理」点击「截图」可一次采集三个槽位。点击「编辑」可选择已有专属角色类的角色并保存。未识别的头像显示为「默认」，绑定到基类 `BaseChar`。编辑时选择「默认」可恢复基类绑定。
+同一角色可绑定多张头像，切换语言或调整配队顺序后仍可识别。备份头像时请复制整个 `./user_data/char/`，其中包含 PNG 和 `bindings.json`。
+
+`./user_data/` 仅保存项目功能所需的角色模板、账号覆盖和日常汇总。ok-script 的任务参数和界面设置在 `./configs/`，日志在 `./logs/`，诊断截图在 `./screenshots/`。
+
 ## 📥 下载与安装
 
 - [Mirror酱](https://mirrorchyan.com/zh/projects?rid=OK-AzurPromilia)
 - [夸克网盘](https://pan.quark.cn/s/5f0cb1150fc4)
 - [百度网盘](https://pan.baidu.com/s/1gz4JZyMtvcXL6lL9xIPEQQ?pwd=okap)
+- [123网盘](https://4007903710.share.123pan.cn/123pan/4tl4wh-C2DZd?pwd=okap#)
 
-也可前往 [GitHub Releases](https://github.com/longer-sausage/OK-AzurPromilia/releases) 下载最新版本安装包：
+最新安装包和免安装包均可从 [GitHub Releases](https://github.com/longer-sausage/ok-ap/releases) 下载。
 
 - **中国大陆**：推荐下载 `ok-ap-win32-China-setup-*.exe`（安装包自带运行环境，更新源为国内节点，国内下载与更新更稳定）。
 - **海外地区**：推荐下载 `ok-ap-win32-Global-setup-*.exe`（安装包自带运行环境，更新源为 GitHub）。
+- **免安装版**：在中国大陆选 `ok-ap-win32-China-portable-*.7z`，其他地区选 `ok-ap-win32-Global-portable-*.7z`。两版均自带 Python 和依赖，完整解压后双击 `ok-ap\ok-ap.cmd` 启动。
 
 > 💡 **提示**：安装包首次运行若被 Windows Defender 拦截，点击「更多信息」并选择「仍要运行」即可。
 
@@ -77,6 +86,10 @@ uv run python main.py
 # 运行 Debug 版本（输出更多识别信息，开发识别逻辑时用这个）
 uv run python main_debug.py
 ```
+
+## 游戏画面 UID 遮挡（OLED）
+
+在「设置 → 基本设置 → 模糊」中打开「启用模糊遮挡」（Enable Blur）。游戏窗口连接并取得画面后，前景遮罩会盖住左下角 UID；不需要打开调试框。可在同一处选择模糊算法和刷新间隔。关闭此项只影响屏幕遮罩，不会关闭保存截图时的 UID 黑框。
 
 ## ⌨️ 命令行参数
 
@@ -108,8 +121,8 @@ uv run python -m unittest discover -s tests
 
 ### 贡献者
 
-<a href="https://github.com/longer-sausage/OK-AzurPromilia/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=longer-sausage/OK-AzurPromilia" alt="Contributors" />
+<a href="https://github.com/longer-sausage/ok-ap/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap" alt="Contributors" />
 </a>
 
 ### 特别感谢

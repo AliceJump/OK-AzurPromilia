@@ -19,11 +19,28 @@ class MyMixin:
     }
 """
 
-from ok.util.file import get_relative_path, read_json_file, write_json_file
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from ok.util.config import Config
+from ok.util.file import get_relative_path, read_json_file, write_json_file
 
 # 哨兵：转换函数返回它表示「无需迁移 / 不生成新键」。
 _NO_MIGRATION = object()
+
+
+def migrate_trigger_task_config(task_name: str, previous_trigger_name: str) -> None:
+    """旧触发开关的设置优先。目标已有 _enabled 时，框架已将其作为触发配置加载过。"""
+    target = Path(get_relative_path(Config.config_folder, f"{task_name}.json"))
+    current = read_json_file(target) or {}
+    if not isinstance(current, dict) or "_enabled" in current:
+        return
+    previous = read_json_file(target.with_name(f"{previous_trigger_name}.json"))
+    if isinstance(previous, dict) and "_enabled" in previous:
+        with TemporaryDirectory(dir=target.parent) as folder:
+            merged = Path(folder, target.name)
+            write_json_file(merged, current | previous)
+            merged.replace(target)
 
 
 def migrate_config_file_keys(task_class_name: str, migrations: dict[str, str]) -> None:
@@ -38,7 +55,7 @@ def migrate_config_file_keys(task_class_name: str, migrations: dict[str, str]) -
     if not migrations:
         return
 
-    config_file = get_relative_path("configs", f"{task_class_name}.json")
+    config_file = get_relative_path(Config.config_folder, f"{task_class_name}.json")
     config = read_json_file(config_file)
     if not isinstance(config, dict):
         return
@@ -96,7 +113,7 @@ def migrate_config_values(task_class_name: str, value_migrations: dict) -> None:
     if not value_migrations:
         return
 
-    config_file = get_relative_path("configs", f"{task_class_name}.json")
+    config_file = get_relative_path(Config.config_folder, f"{task_class_name}.json")
     config = read_json_file(config_file)
     if not isinstance(config, dict):
         return

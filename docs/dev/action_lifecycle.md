@@ -657,8 +657,11 @@ target = fresh if fresh is not None else hit
 点条带后用「稳定消失」确认生效——只用到 C，所以走 `wait_expectation`：
 
 ```python
-def _click_band(self, band: Box):
+def _click_band(self, band: Box, hwnd):
     """点击条带，并用「稳定消失」确认生效。"""
+    frame = self.executor.nullable_frame()
+    if frame is None or not self._find_treasure_icon(frame) or not self.can_input_in_foreground(hwnd):
+        return
     self.click(band)
     gone = self.wait_expectation(
         PredicateDetector(

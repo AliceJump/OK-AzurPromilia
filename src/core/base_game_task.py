@@ -1,30 +1,37 @@
 import time
-from datetime import datetime
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 import cv2
 
-# 覆写框架截图时间戳格式：日期_时分秒（无毫秒）
-import ok.gui.debug.Screenshot as _ok_screenshot
 from ok import BaseTask, TaskDisabledException, TriggerTask, WaitFailedException, CannotFindException
 
 from src.config import config as app_config
 from src.core.base_mixin.framework_override_mixin import FrameworkOverrideMixin
 from src.core.base_mixin.runtime_mixin import RuntimeMixin
 from src.core.base_mixin.ui_mixin import UIMixin
-from src.core.config_migration import migrate_config_file_keys, migrate_config_values
+from src.core.config_migration import migrate_config_file_keys, migrate_config_values, migrate_trigger_task_config
 from src.core.game_window import find_game_hwnd
-from src.core.global_config_store import get_global_config
 from src.data.feature_list import FeatureList
 from src.data.page import PageNotFoundError, page_main
 from src.data.lang import get_lang_accessor
+from src.image.button_detector import ButtonThresholds
 from src.image.hsv_config import HSVRange
 from src.image.frame_processes import make_hsv_isolator
 from src.image.stability import perceptual_hash, hamming_distance
-from src.interaction.key_config import KeyConfigManager
 from src.interaction.screen_position import ScreenPosition
 
-_ok_screenshot.get_current_time_formatted = lambda: datetime.now().strftime("%Y%m%d_%H%M%S")
-
+# 剧情梗概页右侧「跳过剧情 / ストーリーをスキップ」完整按钮区域（1920x1080: 1083,770 -> 1513,826）。
+# 传入完整按钮框并放宽 center_x_range，避免日文等较长文本超出中央窗口而被判 text_not_centered；
+# 同时开启深灰底色校验，防止放宽横向窗口后在非按钮区域误报。
+SKIP_STORY_BOX = (0.564, 0.713, 0.788, 0.765)
+SKIP_STORY_BUTTON = ButtonThresholds.for_button(
+    text_hsv=((0, 0, 170), (180, 100, 255)),
+    backdrop_hsv=((0, 0, 30), (180, 80, 110)),
+    name="skip_story",
+    center_x_range=(0.15, 0.85),
+    min_backdrop_ratio=0.70,
+)
 
 def _round_ratio(value):
     try:
@@ -40,16 +47,14 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
     ``BaseGameTask, TriggerTask``。
     """
 
+    previous_trigger_config: str | None = None
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.current_user = ""  # 记录当前用户
         self.support_multi_account = False  # 是否支持多账号执行逻辑
         self.default_config_group = {}  # 配置项分组信息，格式为 { "分组名称": ["配置项1", "配置项2"] }
         self.box = ScreenPosition(self)  # 屏幕位置辅助对象，提供top/bottom/left/right等边界
-        self.key_manager = KeyConfigManager(get_global_config("Game Hotkey Config"))
-        self.once_sleep_time = get_global_config("Ensure Main Once Action Sleep").get(
-            "SingleActionWithDelay", 1.5
-        )  # 获取全局配置的单次动作睡眠时间
 
         # 语言访问器（按模块化 JSON 加载）
         try:
@@ -61,6 +66,11 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         self._active_time_paused_total = 0.0
         self._seen_executor_pause_start = getattr(self.executor, "pause_start", None)
         self._logged_in = False
+        self._sleep_checks: tuple[Callable[[], None], ...] = ()
+
+    @property
+    def safe_box(self):
+        return self.box_of_screen(0.4786, 0.8722, 0.5245, 0.9120)
 
     # ── 暂停感知的活动计时 ─────────────────────────────
     def active_time(self) -> float:
@@ -95,6 +105,28 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             if remaining <= 0:
                 return True
             super().sleep(min(remaining, 0.1))
+
+    @contextmanager
+    def use_sleep_check(self, check: Callable[[], None], interval: float) -> Iterator[None]:
+        """在一段任务流程内接入框架的睡眠检查，退出时恢复宿主原有检查。"""
+        if interval < 0:
+            yield
+            return
+        previous_checks = self._sleep_checks
+        previous_interval = self.sleep_check_interval
+        if check not in previous_checks:
+            self._sleep_checks = (*previous_checks, check)
+        self.sleep_check_interval = min(previous_interval, interval) if previous_interval >= 0 else interval
+        try:
+            yield
+        finally:
+            self._sleep_checks = previous_checks
+            self.sleep_check_interval = previous_interval
+
+    def sleep_check(self):
+        super().sleep_check()
+        for check in self._sleep_checks:
+            check()
 
     def pause(self):
         if not isinstance(self, TriggerTask) and self._task_pause_started_at is None:
@@ -214,6 +246,8 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         先做纯键名复制（config_key_migrations），再做值转换（config_value_migrations），
         确保旧格式值（如布尔开关）在复制后仍能被正确转换为新格式（如列表）。
         """
+        if self.previous_trigger_config:
+            migrate_trigger_task_config(type(self).__name__, self.previous_trigger_config)
         key_migrations = {}
         value_migrations = {}
         for klass in type(self).__mro__:
@@ -270,10 +304,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             self._logged_in = True
             return True
         except PageNotFoundError:
-            if (
-                self.handle_login() or
-                self.handle_confirm()
-            ):
+            if self.handle_login() or self.handle_confirm() or self.handle_claim_popup():
                 self.sleep(self.once_sleep_time)
             elif esc:
                 self.back()
@@ -320,6 +351,7 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
         if not self._logged_in and self.find_one(
             feature=[FeatureList.login_out],
             mask_function=make_hsv_isolator(HSVRange.WHITE),
+            box=self.box_of_screen(0.92, 0.65, 0.99, 0.99),
         ):
             self.click(0.5, 0.5)
             return True
@@ -338,6 +370,13 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             self.click(result)
             return True
         return False
+
+    def handle_claim_popup(self) -> bool:
+        """识别领奖标题下方的三枚菱形，点击底部空白处关闭弹窗。"""
+        if not self.find_one(FeatureList.claim_popup, threshold=0.97):
+            return False
+        self.click(self.safe_box)
+        return True
 
     def get_game_hwnd(self) -> int:
         """Return the game hwnd resolved from the configured window features."""
@@ -392,20 +431,26 @@ class BaseGameTask(RuntimeMixin, UIMixin, FrameworkOverrideMixin, BaseTask):
             dropdown_key: "配置默认隐藏，选择后展开对应配置项。"
         })
 
+    def find_skip_story_button(self, frame=None):
+        """查找剧情梗概页面的跳过剧情按钮，兼容多语言不同长度文本。"""
+        return self.find_button(
+            self.box_of_screen(*SKIP_STORY_BOX),
+            frame=frame,
+            name="skip_story",
+            thresholds=SKIP_STORY_BUTTON,
+        )
+
     def find_confirm(self):
         """查找对话框中的确认按钮，返回匹配的特征或 None。"""
-        frame=self.next_frame()
-        return self.find_button(
-            frame=frame,
-            box=self.box_of_screen(0.6323,0.7046,0.7193,0.7750),
-        ) or self.find_one(
+        frame = self.next_frame()
+        return self.find_skip_story_button(frame=frame) or self.find_one(
             feature=[FeatureList.confirm_button, FeatureList.confirm_button_2],
             vertical_variance=0.01,
             horizontal_variance=0.02,
             frame=frame
         ) or self.find_one(
             feature=[FeatureList.confirm_button_2],
-            box=self.box_of_screen(0.5753,0.6116,0.5957,0.6420),
+            box=self.box_of_screen(0.5755, 0.5935, 0.5979, 0.6352),
             frame=frame
         )
 

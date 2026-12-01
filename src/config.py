@@ -1,12 +1,21 @@
 import os
 
-import numpy as np
+from ok.feature.Box import Box
+
 from src.interaction.game_interaction import GameInteraction
 
 version = "dev"
 
 
-# 不需要修改version, Github Action打包会自动修改
+def blur_area(width, height):
+    """Return the bottom-anchored UID region used for both overlay and screenshots."""
+    x1, y1, x2, y2 = 0.0849, 0.9750, 0.1553, 0.9972
+    w, h = int((x2 - x1) * width), int((y2 - y1) * height)
+    if w <= 0 or h <= 0:
+        return []
+    return [Box(int(x1 * width), height - h, w, h)]
+
+
 def make_bottom_left_black(frame):  # 可选. 某些游戏截图时遮挡UID使用
     """
     将图像左下角的一部分像素修改为黑色。
@@ -18,22 +27,9 @@ def make_bottom_left_black(frame):  # 可选. 某些游戏截图时遮挡UID使�
         左下角被遮挡后的图像。如果发生错误（例如无效图像），则返回原始图像。
     """
     try:
-        height, width = frame.shape[:2]  # 获取高度和宽度
-        # 定义左下角矩形的坐标 (x1, y1, x2, y2)
-        x1, y1, x2, y2 = 0.0859, 0.9778, 0.1297, 0.9981
-        # 计算黑色矩形的大小
-        black_width = int((x2 - x1) * width)
-        black_height = int((y2 - y1) * height)
-
-        # 计算左下角矩形的起始坐标
-        start_x = int(x1 * width)
-        start_y = height - black_height
-
-        # 创建黑色矩形 (NumPy 0 数组)
-        black_rect = np.zeros((black_height, black_width, frame.shape[2]), dtype=frame.dtype)  # 确保数据类型一致
-
-        # 用黑色矩形替换图像的左下角部分
-        frame[start_y:height, start_x:start_x + black_width] = black_rect
+        height, width = frame.shape[:2]
+        for box in blur_area(width, height):
+            frame[box.y:box.y + box.height, box.x:box.x + box.width] = 0
 
         return frame
     except Exception as e:
@@ -44,26 +40,21 @@ def make_bottom_left_black(frame):  # 可选. 某些游戏截图时遮挡UID使�
 config = {
     "custom_tasks": True,
     "debug": False,  # Optional, default: False
-    "use_gui": True,  # 目前只支持True
+    "gui": {"type": "qt"},
+    # The CLI supplies its own gui mapping and also reads this shared window size.
+    "window_size": {"width": 1200, "height": 800, "min_width": 600, "min_height": 450},
     "config_folder": "configs",  # 最好不要修改
+    "blur_area": blur_area,  # 实时 OLED 遮挡；在基础选项中独立开关。
     "screenshot_processor": make_bottom_left_black,  # 在截图的时候对frame进行修改, 可选
     "gui_icon": "icons/icon.png",  # 窗口图标, 最好不需要修改文件名
     "wait_until_before_delay": 0,
     "wait_until_check_delay": 0,
     "wait_until_settle_time": 0,  # 调用 wait_until时候, 在第一次满足条件的时候, 会等待再次检测, 以避免某些滑动动画没到预定位置就在动画路径中被检测到
     'ocr': {
-        'lib': 'onnxocr',
-        'params': {
-            'use_openvino': True,
-            'use_npu': True,
-        }
-    },
-    'template_tab': {
-        # 是否生成标签枚举
-        'generate_label_enum': True,
-
-        # 标签枚举的相对路径
-        'label_enum_relative_path': 'src/data/feature_list',
+        'default': {
+            'lib': 'onnxocr',
+            'params': {'use_openvino': True, 'use_npu': True},
+        },
     },
     'item_map': {
         # 物品地图数据的相对路径（如有）
@@ -71,8 +62,9 @@ config = {
         'item_names_json': os.path.join('assets', 'items', 'map', 'item_names.json'),
     },
     "windows": {  # Windows游戏请填写此设置
-        "exe": ["AzurPromilia.exe"],  # 蓝色星原：旅谣 (Azur Promilia)
-        "args": ["-start=azurpromilia_launcher"],  # 启动参数，支持多个
+        "exe": ["AzurPromilia.exe", "AzurPromiliaJP.exe"],  # 蓝色星原：旅谣 国服 / 日服
+        "launch_arguments": "-start=azurpromilia_launcher",
+        "start_method": "os.startfile",
         'hwnd_class': 'UnityWndClass',  # 增加重名检查准确度
         # GUI 需要可迭代配置；设备管理器需要类对象，使用包装器同时满足两者。
         "interaction": [GameInteraction],
@@ -84,7 +76,6 @@ config = {
         "require_bg": True,  # 要求使用后台截图
     },
     "start_timeout": 60,  # default 60
-    "window_size": {"width": 1200, "height": 800, "min_width": 600, "min_height": 450},  # ok-script窗口大小
     "supported_resolution": {
         "ratio": "16:9",  # 支持的游戏分辨率
         "min_size": (1920, 1080),  # 支持的最低游戏分辨率（1080P）
@@ -94,7 +85,7 @@ config = {
     "gui_title": "ok-ap",  # 窗口名
     "template_matching": {  # 可选, 如使用OpenCV的模板匹配
         "coco_feature_json": os.path.join("assets", "coco_annotations.json"),
-        # coco格式标记, 需要png图片, 在debug模式运行后, 会对进行切图仅保留被标记部分以减少图片大小
+        # 内置运行模板通过 COCO 索引读取 assets/images 下的图集。
         "default_horizontal_variance": 0.002,  # 默认x偏移, 查找不传box的时候, 会根据coco坐标, match偏移box内的
         "default_vertical_variance": 0.002,  # 默认y偏移
         "default_threshold": 0.8,  # 默认threshold
@@ -112,14 +103,19 @@ config = {
         ["src.tasks.test.test_ui_navigate_task", "TestUINavigateTask"],
     ],
     "custom_tabs": [
-        ["src.gui.global_config_tab", "GlobalConfigTab"],
+        ["src.gui.character_tab", "CharacterTab"],
         ["src.gui.account_config_tab", "AccountConfigTab"],
     ],
     "trigger_tasks": [  # 不断执行的触发式任务
-        ["src.tasks.trigger.auto_jenga_task", "AutoJengaTask"],
-        ["src.tasks.trigger.auto_rhythm_task", "AutoRhythmTask"],
+        ["src.tasks.trigger.auto_combat_task", "AutoCombatTask"],
         ["src.tasks.trigger.skip_dialog_task", "SkipDialogTask"],
         ["src.tasks.trigger.star_link_assist_task", "StarLinkAssistTask"],
+        ["src.tasks.trigger.auto_sprint_task", "AutoSprintTask"],
+        ["src.tasks.trigger.auto_pickup_task", "AutoPickupTask"],
+        ["src.tasks.trigger.auto_jenga_task", "AutoJengaTask"],
+        ["src.tasks.trigger.auto_rhythm_task", "AutoRhythmTask"],
         ["src.tasks.trigger.treasure_unlock_task", "TreasureUnlockTask"],
+        ["src.tasks.trigger.tool_gathering_task", "AutoMiningTask"],
+        ["src.tasks.trigger.tool_gathering_task", "AutoLoggingTask"],
     ],
 }

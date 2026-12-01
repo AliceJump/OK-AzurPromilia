@@ -2,7 +2,7 @@
 
   <img src="icons/icon.png" alt="ok-ap logo" width="160" />
 
-  <h1>OK-AzurPromilia</h1>
+  <h1>ok-ap</h1>
 
   <p>QQ Group 1121173471</p>
 
@@ -15,7 +15,7 @@
   <p>
     <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform" />
     <img src="https://img.shields.io/badge/python-3.12-skyblue" alt="Python version" />
-    <img src="https://img.shields.io/badge/ok--script-2.0.6-orange" alt="ok-script version" />
+    <img src="https://img.shields.io/badge/ok--script-3.0.14-orange" alt="ok-script version" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green" alt="License" />
   </p>
 
@@ -43,12 +43,24 @@ into any process, and does not alter any game data**.
 built around “screenshot → image recognition → simulated keyboard and mouse input”. On top of it, `ok-ap`
 provides the application configuration, tasks, and game-specific implementation that this particular game requires.
 
+### Character management and user data
+
+With the party portraits visible in the game, open **Character Management** and select **Capture**.
+Choose **Edit** on a slot, select a character with a dedicated class, and save. Unrecognized portraits use the
+base class (`BaseChar`). Select **Default** to restore that binding. Multiple portraits can share one character
+across UI languages and party positions.
+To back up character templates, keep the PNG files and `bindings.json` together in `./user_data/char/`.
+
+`./user_data/` holds character templates, per-account overrides, and daily reports created by this project.
+ok-script stores task and UI settings in `configs/`, logs in `logs/`, and diagnostic screenshots in `screenshots/` at the installation root.
+
 ## 📥 Download & Install
 
-Download the latest installer from [GitHub Releases](https://github.com/longer-sausage/OK-AzurPromilia/releases):
+Installers and portable archives are available on [GitHub Releases](https://github.com/longer-sausage/ok-ap/releases).
 
 - **Mainland China**: Recommended to download `ok-ap-win32-China-setup-*.exe` (bundled runtime environment, uses domestic mirror for faster and more stable updates).
 - **Global**: Recommended to download `ok-ap-win32-Global-setup-*.exe` (bundled runtime environment, uses GitHub update source).
+- **Portable**: Choose `ok-ap-win32-China-portable-*.7z` in mainland China or `ok-ap-win32-Global-portable-*.7z` elsewhere. Both include Python and dependencies. Extract the entire archive and double-click `ok-ap\ok-ap.cmd`.
 
 > 💡 **Note**: Windows Defender may block the installer on first run — click "More info" and select "Run anyway".
 
@@ -106,8 +118,8 @@ uv run python -m unittest discover -s tests
 
 ### Contributors
 
-<a href="https://github.com/longer-sausage/OK-AzurPromilia/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=longer-sausage/OK-AzurPromilia" alt="Contributors" />
+<a href="https://github.com/longer-sausage/ok-ap/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=longer-sausage/ok-ap" alt="Contributors" />
 </a>
 
 ### Special thanks

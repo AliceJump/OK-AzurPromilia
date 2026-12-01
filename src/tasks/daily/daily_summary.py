@@ -23,7 +23,7 @@ DEFAULT_KEEP_DAYS = 7
 
 
 def get_software_name() -> str:
-    """从全局配置读取软件名（gui_title）。应用未启动时 og.config 为 None，需兜底。"""
+    """从应用启动配置读取软件名（gui_title），应用未启动时使用默认名称。"""
     try:
         from ok import og  # type: ignore
 
@@ -174,7 +174,7 @@ def create_task_summary_report(
 
     Args:
         task: 任务实例（需要 ``.name``，可选 ``.tr``）。
-        base_dir: 基础目录，通常是 ``tempfile.gettempdir()``。
+        base_dir: 报告根目录，默认从任务传入 ``user_data/reports``。
         summary_info: ``DailyTaskRunner.final_summary``。
         keep_days: 保留历史文件的天数。
 

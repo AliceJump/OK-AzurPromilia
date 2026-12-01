@@ -265,11 +265,13 @@ ok-lang-hints
 /tmp/
 /data2/
 /logs/
+/cache/
 /working/
 /working_images/
 /click_screenshots/
 /items_process/
 /configs/
+/user_data/
 /tests/configs
 /tests/logs
 label_class

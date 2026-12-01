@@ -6,10 +6,10 @@ import threading
 import time
 
 import numpy as np
-import win32gui
 from ok import CaptureException, TriggerTask
 
 from src.core.base_game_task import BaseGameTask
+from src.core.game_window import matches_window_sample
 from src.icons import Icons
 from src.image.jenga_detector import JengaDetector
 
@@ -778,6 +778,8 @@ class JengaPlayer:
 
 
 class AutoJengaTask(BaseGameTask, TriggerTask):
+    previous_trigger_config = "AutoJengaTriggerTask"
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.name = self.tr("自动祖赞卡之梯")
@@ -786,6 +788,7 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
         self.trigger_interval = 0.1
         self.default_config.update({"_input_lead_ms": 45, "_fall_time_ms": 500, "_drift_time_ms": 340})
         self._jenga_detector = JengaDetector()
+        self._stalled_frame = None
         self._key_lock = threading.RLock()
         self._held_key = None
         self._held_interaction = None
@@ -793,16 +796,7 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
         self._session_generation = 0
 
     def _can_input(self, hwnd):
-        return (
-            self.enabled
-            and not self._destroyed
-            and not self.paused
-            and not self.executor.paused
-            and not self.executor.exit_event.is_set()
-            and self.executor.interaction is not None
-            and hwnd
-            and win32gui.GetForegroundWindow() == hwnd
-        )
+        return not self._destroyed and self.can_input_in_foreground(hwnd)
 
     def _release_key(self):
         with self._key_lock:
@@ -829,8 +823,7 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
         return JengaPlayer(max_delay=0.4, greedy_high_sway=True, greedy_release=True)
 
     def _drop(self, hwnd, deadline=None, *, capture_context=None):
-        # Trigger tasks do not include the daily account-override mixin.
-        key = self.key_manager.resolve_key("f", "common")
+        key = "f"
         try:
             with self._key_lock:
                 if not self._can_input(hwnd):
@@ -887,13 +880,28 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
         return None
 
     def run(self):
+        hwnd = getattr(self.hwnd, "hwnd", None)
+        try:
+            frame = self.executor.nullable_frame()
+            if frame is None or not self._can_input(hwnd):
+                return
+            if not self._jenga_detector.is_active(frame):
+                self._stalled_frame = None
+                return
+            if matches_window_sample(self._stalled_frame, hwnd, frame[::8, ::8, :3]) or not self._can_input(hwnd):
+                return
+            self._stalled_frame = None
+            self._place_totems(hwnd)
+        except CaptureException as error:
+            self.logger.warning(f"Capture interrupted: {error}")
+
+    def _place_totems(self, hwnd):
         self._jenga_detector.reset_tracking(clear_learned=True)
         session_started = False
         try:
             frame = self.next_frame()
             if not self._jenga_detector.is_active(frame):
                 return
-            hwnd = self.get_game_hwnd()
             if not self._can_input(hwnd):
                 return
             # Keep legacy config keys intact; native gravity determines flight
@@ -910,10 +918,7 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
             missing_since = None
             for _ in self.loop(time_out=math.inf, yield_frame=False, raise_if_time_out=False):
                 if (
-                    not self.enabled
-                    or self._destroyed
-                    or self.executor.exit_event.is_set()
-                    or not self._can_input(hwnd)
+                    not self._can_input(hwnd)
                     or self._capture_context() != capture_context
                 ):
                     break
@@ -928,24 +933,26 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
                     or captured - started > 1.0
                     or not self._jenga_detector.is_active(frame)
                 ):
-                    break  # Stay enabled; the next trigger reacquires the current scene/window.
+                    break
                 observed_at = getattr(getattr(self.executor, "method", None), "frame_timestamp", None)
                 if not isinstance(observed_at, (int, float)):
                     observed_at = (started + captured) / 2
+                pixels = frame[::8, ::8, :3]
                 if (
                     not math.isfinite(observed_at)
                     or not -0.01 <= captured - observed_at <= 0.18
                     or observed_at <= last_observed
                 ):
                     if captured - changed_at > 0.3:
-                        break
+                        self._stalled_frame = (hwnd, pixels.copy())
+                        return
                     # Never relabel a stale WGC image as a fresh observation.
                     continue
                 last_observed = observed_at
-                pixels = frame[::8, ::8, :3]
                 if last_pixels is not None and np.array_equal(pixels, last_pixels):
                     if captured - changed_at > 0.3:
-                        break
+                        self._stalled_frame = (hwnd, last_pixels)
+                        return
                     continue
                 changed_at = captured
                 last_pixels = pixels.copy()
@@ -997,8 +1004,6 @@ class AutoJengaTask(BaseGameTask, TriggerTask):
                         player = self._new_player()
                     missing_since = None
                     last_pixels = None
-        except CaptureException as error:
-            logger.warning("Jenga capture interrupted; waiting for the next trigger: %s", error)
         finally:
             self._release_key()
             self._jenga_detector.reset_tracking(clear_learned=True)

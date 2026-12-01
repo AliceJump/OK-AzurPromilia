@@ -43,6 +43,9 @@ def fixed_fall_time(gap, scale=228):
 def task_harness():
     executor, app = MagicMock(), MagicMock()
     app.tr.side_effect = lambda value: value
+    executor.exclusive_owner = None
+    executor.device_manager.hwnd_window.hwnd = 42
+    executor.nullable_frame.return_value = cv2.imread(str(FIXTURES / "start.png"))
     executor.paused = False
     executor.exit_event = threading.Event()
     task = AutoJengaTask(executor, app)
@@ -529,6 +532,83 @@ class TestJengaVision(unittest.TestCase):
         self.assertFalse(self.detector.is_active(complete))
         for image in (None, np.zeros((20, 20, 3), np.uint8), np.zeros((800, 800, 3), np.uint8)):
             self.assertFalse(self.detector.is_active(image))
+
+    def test_new_hud_layout_and_background_invariance(self):
+        frame = cv2.imread(str(FIXTURES / "new_hud.png"))
+        self.assertIsNotNone(frame)
+        # Exercise the key prompt independently of the counter.
+        frame[98:168, 1777:1817] = 0
+        for scale in (0.75, 1.0, 4 / 3):
+            with self.subTest(scale=scale):
+                self.detector.reset_tracking()
+                image = frame if scale == 1.0 else cv2.resize(frame, None, fx=scale, fy=scale)
+                self.assertTrue(self.detector.is_active(image))
+                found = self.detector.detect(image)
+                self.assertIsNotNone(found)
+                self.assertIsNotNone(found.bird)
+                self.assertEqual(found.carried.kind, "owl")
+                self.assertEqual(found.tower.kind, "monkey")
+
+        fg_mask = self.detector.controls_right_mask > 0
+        crop_bgr = frame[741:767, 1826:1892].copy()
+        for bg_val in (20, 120, 220):
+            with self.subTest(bg_val=bg_val):
+                tinted = frame.copy()
+                tinted[726:782, 1806:1912] = bg_val
+                patch = tinted[741:767, 1826:1892]
+                patch[fg_mask] = crop_bgr[fg_mask]
+                self.assertTrue(self.detector.is_active(tinted))
+
+        for roi in ((slice(726, 782), slice(1806, 1912)), (slice(932, 1012), slice(48, 138))):
+            masked = frame.copy()
+            masked[roi] = 0
+            self.assertFalse(self.detector.is_active(masked))
+        self.assertFalse(self.detector.is_active(np.full((1080, 1920, 3), 255, np.uint8)))
+
+    def test_japanese_forest_hud_and_pieces(self):
+        for name, kind, held_x, feet, tower_x, top in (
+            ("forest_jp", "monkey", 794, 470, 972, 786),
+            ("forest_jp_owl", "owl", 889, 345, 945, 760),
+        ):
+            with self.subTest(name=name):
+                frame = cv2.imread(str(FIXTURES / f"{name}.png"))
+                self.assertIsNotNone(frame)
+                detector = JengaDetector()
+                self.assertTrue(detector.is_active(frame))
+                found = detector.detect(frame)
+                self.assertIsNotNone(found)
+                self.assertEqual((found.carried.kind, found.tower.kind), (kind, kind))
+                self.assertAlmostEqual(found.carried.x, held_x, delta=8)
+                self.assertAlmostEqual(found.carried.bottom, feet, delta=10)
+                self.assertAlmostEqual(found.tower.x, tower_x, delta=8)
+                self.assertAlmostEqual(found.tower.top, top, delta=10)
+
+                image = detector.normalize(frame).copy()
+                image[98:168, 1777:1817] = 0
+                self.assertTrue(detector.is_active(image))
+                image[726:782, 1780:1912] = 0
+                self.assertFalse(detector.is_active(image))
+
+    def test_japanese_retry_without_key_prompt(self):
+        frame = cv2.imread(str(FIXTURES / "forest_jp_retry.png"))
+        self.assertIsNotNone(frame)
+        detector = JengaDetector()
+        self.assertTrue(detector.is_active(frame))
+        found = detector.detect(frame)
+        self.assertIsNotNone(found)
+        self.assertEqual((found.carried.kind, found.tower.kind), ("owl", "monkey"))
+        self.assertAlmostEqual(found.carried.x, 754, delta=8)
+        self.assertAlmostEqual(found.tower.x, 972, delta=8)
+        for rows, cols in ((slice(98, 168), slice(1777, 1817)), (slice(932, 1012), slice(48, 138))):
+            with self.subTest(rows=rows):
+                image = detector.normalize(frame).copy()
+                image[rows, cols] = 0
+                self.assertFalse(detector.is_active(image))
+
+        # The changing left digit briefly folds across the divider after a placement.
+        image = detector.normalize(frame).copy()
+        image[82:181, 1678:1888] = cv2.imread(str(FIXTURES / "forest_jp_counter_flip.png"))
+        self.assertTrue(detector.is_active(image))
 
     def test_live_lighting_animated_star_and_sway(self):
         for name, held_x, tower_x in (
@@ -1713,7 +1793,6 @@ class TestJengaTask(unittest.TestCase):
     def test_reentry_uses_current_scene_even_with_a_previous_high_tower(self, player_type):
         task = task_harness()
         task._can_input = MagicMock(return_value=True)
-        task.get_game_hwnd = MagicMock(return_value=42)
         task.executor.method.frame_timestamp = None
         task.loop = MagicMock(side_effect=lambda **kwargs: iter([None]))
         player = player_type.return_value
@@ -1743,7 +1822,6 @@ class TestJengaTask(unittest.TestCase):
                 player.update.side_effect = lambda found, *args: found is not None
                 task = task_harness()
                 task._can_input = MagicMock(return_value=True)
-                task.get_game_hwnd = MagicMock(return_value=42)
                 task.executor.method.frame_timestamp = None
                 task.loop = MagicMock(return_value=range(2))
                 original = cv2.imread(str(FIXTURES / "start.png"))
@@ -1768,13 +1846,14 @@ class TestJengaTask(unittest.TestCase):
         self.assertTrue(task.enabled)
 
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
-    def test_capture_exception_keeps_task_enabled_for_the_next_trigger(self, player_type):
+    def test_capture_exception_keeps_task_enabled_for_the_next_run(self, player_type):
         task = task_harness()
+        task._can_input = MagicMock(return_value=True)
         task.next_frame = MagicMock(side_effect=CaptureException("capture disconnected"))
         task.run()
+        task.next_frame.assert_called_once()
         self.assertTrue(task.enabled)
-        task._can_input = MagicMock(return_value=True)
-        task.get_game_hwnd = MagicMock(return_value=84)
+        task.executor.device_manager.hwnd_window.hwnd = 84
         task.executor.method.frame_timestamp = None
         frame = cv2.imread(str(FIXTURES / "high.png"))
         task.next_frame = MagicMock(return_value=frame)
@@ -1792,7 +1871,6 @@ class TestJengaTask(unittest.TestCase):
                 player_type.reset_mock()
                 task = task_harness()
                 frame = cv2.imread(str(FIXTURES / "start.png"))
-                task.get_game_hwnd = MagicMock(return_value=42)
                 task._can_input = MagicMock(return_value=True)
                 task.executor.method.frame_timestamp = None
                 task.executor.pause_start = 0
@@ -1831,7 +1909,7 @@ class TestJengaTask(unittest.TestCase):
                 self.assertTrue(task.enabled)
                 self.assertIsNone(task._jenga_detector._tower_last)
                 task._can_input.return_value = True
-                task.get_game_hwnd.return_value = 84
+                task.executor.device_manager.hwnd_window.hwnd = 84
                 changed = frame.copy()
                 changed[0, 0] = 1
                 task.next_frame = MagicMock(side_effect=[frame, changed])
@@ -1846,7 +1924,6 @@ class TestJengaTask(unittest.TestCase):
     def test_unobserved_new_round_reacquires_after_old_height_blocks_detection(self, player_type, clock):
         task = task_harness()
         task._can_input = MagicMock(return_value=True)
-        task.get_game_hwnd = MagicMock(return_value=42)
         task.loop = MagicMock(return_value=range(19))
         player_type.return_value.update.return_value = False
         player_type.return_value.horizontal_geometry = None
@@ -1880,7 +1957,6 @@ class TestJengaTask(unittest.TestCase):
             with self.subTest(fps=fps, phase=phase):
                 task = task_harness()
                 task._can_input = MagicMock(return_value=True)
-                task.get_game_hwnd = MagicMock(return_value=42)
                 task._jenga_detector = MagicMock()
                 task._jenga_detector.is_active.return_value = True
                 task.loop = MagicMock(return_value=range(fps * 16))
@@ -1933,7 +2009,7 @@ class TestJengaTask(unittest.TestCase):
                     self.assertGreater(later - earlier, 2.8)
                 self.assertTrue(task.enabled)
 
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
+    @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_prepared_drop_is_cancelled_by_pause_or_rapid_disable_enable(self, foreground):
         for reason in ("pause", "disable_enable", "capture_method", "interaction"):
             with self.subTest(reason=reason):
@@ -1952,7 +2028,7 @@ class TestJengaTask(unittest.TestCase):
                 self.assertFalse(task._drop(42, capture_context=context))
                 task.executor.interaction.send_key_down.assert_not_called()
 
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
+    @patch("win32gui.GetForegroundWindow", return_value=42)
     @patch("src.tasks.trigger.auto_jenga_task.time.sleep")
     def test_window_reconnection_releases_key_through_the_original_interaction(self, sleep, foreground):
         task = task_harness()
@@ -1984,7 +2060,6 @@ class TestJengaTask(unittest.TestCase):
             with self.subTest(timestamp=timestamp):
                 task = task_harness()
                 task._can_input = MagicMock(return_value=True)
-                task.get_game_hwnd = MagicMock(return_value=42)
                 task._jenga_detector = MagicMock()
                 task._jenga_detector.is_active.return_value = True
                 task._jenga_detector.detect.return_value = observation()
@@ -2024,8 +2099,6 @@ class TestJengaTask(unittest.TestCase):
     def test_round_runs_past_120_seconds_until_manual_disable(self, clock, player_type):
         clock.side_effect = (i * 0.001 for i in range(100))
         task = task_harness()
-        task._can_input = MagicMock(return_value=True)
-        task.get_game_hwnd = MagicMock(return_value=42)
         task.active_time = MagicMock(side_effect=[0, 0, 121, 242])
         task.executor.method.frame_timestamp = None
         task.next_frame = MagicMock(side_effect=[np.full((20, 20, 3), i, np.uint8) for i in range(3)])
@@ -2040,7 +2113,8 @@ class TestJengaTask(unittest.TestCase):
             return False
 
         player.update.side_effect = observe
-        task.run()
+        with patch("win32gui.GetForegroundWindow", return_value=42):
+            task.run()
         self.assertEqual(player.update.call_count, 2)
         self.assertEqual(task.next_frame.call_count, 3)
         self.assertFalse(task.enabled)
@@ -2071,7 +2145,6 @@ class TestJengaTask(unittest.TestCase):
                 player.update.return_value = True
                 task = task_harness()
                 task._can_input = MagicMock(return_value=True)
-                task.get_game_hwnd = MagicMock(return_value=42)
                 task.executor.method.frame_timestamp = None
                 task.loop = MagicMock(return_value=range(2))
                 task.next_frame = MagicMock(side_effect=[np.full((20, 20, 3), i, np.uint8) for i in range(3)])
@@ -2092,14 +2165,14 @@ class TestJengaTask(unittest.TestCase):
 
     @patch("src.tasks.trigger.auto_jenga_task.JengaPlayer")
     @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter")
-    def test_renderer_stall_yields_then_next_trigger_reacquires(self, clock, player_type):
+    def test_renderer_stall_yields_then_next_run_reacquires(self, clock, player_type):
         clock.side_effect = (i * 0.1 for i in range(200))
         task = task_harness()
         task._can_input = MagicMock(return_value=True)
-        task.get_game_hwnd = MagicMock(return_value=42)
         task._jenga_detector = MagicMock()
         task._jenga_detector.is_active.return_value = True
         first = np.zeros((1080, 1920, 3), np.uint8)
+        task.executor.nullable_frame.return_value = first
         changed = first.copy()
         changed[0, 0] = 255
         task.next_frame = MagicMock(side_effect=[first] * 5 + [changed])
@@ -2110,6 +2183,7 @@ class TestJengaTask(unittest.TestCase):
         self.assertEqual(player.update.call_count, 1)
         self.assertTrue(task.enabled)
         task.next_frame = MagicMock(return_value=changed)
+        task.executor.nullable_frame.return_value = changed
         task.loop = MagicMock(return_value=range(1))
         task.run()
         self.assertEqual(player.update.call_count, 2)
@@ -2119,7 +2193,7 @@ class TestJengaTask(unittest.TestCase):
     def test_registered(self):
         self.assertIn(["src.tasks.trigger.auto_jenga_task", "AutoJengaTask"], config["trigger_tasks"])
 
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
+    @patch("win32gui.GetForegroundWindow", return_value=42)
     @patch("src.tasks.trigger.auto_jenga_task.time.sleep")
     def test_input_uses_interact_key_and_always_releases(self, sleep, foreground):
         task = task_harness()
@@ -2132,17 +2206,7 @@ class TestJengaTask(unittest.TestCase):
         self.assertIsNone(task._held_key)
         self.assertEqual(task.executor.interaction.send_key_up.call_count, 2)
 
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
-    @patch("src.tasks.trigger.auto_jenga_task.time.sleep")
-    def test_remapped_interact_key_on_trigger_task(self, sleep, foreground):
-        task = task_harness()
-        with patch.object(task.key_manager, "resolve_key", return_value="g") as resolve:
-            self.assertTrue(task._drop(42))
-        resolve.assert_called_once_with("f", "common")
-        task.executor.interaction.send_key_down.assert_called_once_with("g", activate=False)
-        task.executor.interaction.send_key_up.assert_called_once_with("g")
-
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
+    @patch("win32gui.GetForegroundWindow", return_value=42)
     @patch("src.tasks.trigger.auto_jenga_task.time.perf_counter", return_value=10.02)
     def test_delayed_dispatch_never_sends_expired_prediction(self, clock, foreground):
         task = task_harness()
@@ -2151,7 +2215,7 @@ class TestJengaTask(unittest.TestCase):
         task.executor.interaction.send_key_up.assert_not_called()
         self.assertIsNone(task._held_key)
 
-    @patch("src.tasks.trigger.auto_jenga_task.win32gui.GetForegroundWindow", return_value=42)
+    @patch("win32gui.GetForegroundWindow", return_value=42)
     def test_pause_disable_focus_exit_never_press(self, foreground):
         for reason in ("pause", "disable", "focus", "exit", "destroy"):
             task = task_harness()
@@ -2168,8 +2232,11 @@ class TestJengaTask(unittest.TestCase):
 
     def test_outside_game_has_no_input(self):
         task = task_harness()
-        task.next_frame = MagicMock(return_value=np.zeros((1080, 1920, 3), np.uint8))
-        task.run()
+        task.executor.nullable_frame.return_value = np.zeros((1080, 1920, 3), np.uint8)
+        task.next_frame = MagicMock()
+        with patch("win32gui.GetForegroundWindow", return_value=42):
+            task.run()
+        task.next_frame.assert_not_called()
         task.executor.interaction.send_key_down.assert_not_called()
 
 

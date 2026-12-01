@@ -1,8 +1,8 @@
-"""宝箱开锁触发式任务。
+"""宝箱开锁触发任务。
 
-流程（状态机跨 ``run()`` 调用保持，单次调用只推进到「单次运行时长上限」）::
+在前台识别到宝箱、钥匙和条带后开始校准::
 
-    WAIT_TREASURE ── treasure_icon ──> CALIBRATING_BANDS ── 连续多帧稳定 ──> UNLOCKING
+    WAIT_TREASURE ── 宝箱、钥匙及条带可见 ──> CALIBRATING_BANDS ── 连续多帧稳定 ──> UNLOCKING
         ^                                                                        │
         │                                                     钥匙 Y 命中缓存 bbox → 点击
         │                                                     稳定消失 → 移出 active
@@ -27,10 +27,11 @@
 
 from __future__ import annotations
 
-from ok import Box, TriggerTask
+from ok import Box, CaptureException, TriggerTask
 
 from src.core.base_game_task import BaseGameTask
 from src.core.detector import PredicateDetector
+from src.core.game_window import matches_window_sample
 from src.data.feature_list import FeatureList
 from src.icons import Icons
 from src.image.treasure_band_detector import (
@@ -49,7 +50,9 @@ KEY_X, KEY_Y, KEY_TO_X, KEY_TO_Y = 0.630, 0.200, 0.700, 0.820
 
 
 class TreasureUnlockTask(BaseGameTask, TriggerTask):
-    """宝箱开锁触发式任务：校准颜色条带后按钥匙位置逐个点击。"""
+    """宝箱开锁任务：校准颜色条带后按钥匙位置逐个点击。"""
+
+    previous_trigger_config = "TreasureUnlockTriggerTask"
 
     # ── 状态 ──
     WAIT_TREASURE = "WAIT_TREASURE"
@@ -60,11 +63,13 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.name = "宝箱开锁"
-        self.description = "宝箱开锁触发式任务：校准颜色条带后按钥匙位置逐个点击开锁。"
+        self.name = self.tr("宝箱开锁")
+        self.description = self.tr("检测到开锁界面时，自动校准颜色条带并开锁。")
         self.icon = Icons.Trigger
+        self.trigger_interval = 0.1
+        self._stalled_frame = None
 
-        self.default_config = {
+        self.default_config.update({
             "_校准稳定帧数": 5,
             "_校准位置容差": 3,
             "_校准超时(秒)": 8.0,
@@ -77,7 +82,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
             "_单次运行时长上限(秒)": 25.0,
             "_检测间隔(秒)": 0.08,
             "画调试框": True,
-        }
+        })
 
         self._state = self.WAIT_TREASURE
         self._calibrated_bands: list[Box] = []
@@ -94,30 +99,58 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
 
     # ── 主循环 ──────────────────────────────────────────────
 
+    def _track_sample(self, frame):
+        return self._key_box().crop_frame(frame)[::4, ::4, :3]
+
+    def _lock_visible(self, frame):
+        if not self._find_treasure_icon(frame):
+            return False
+        self._reset_detection_cache()
+        return bool(self._find_treasure_key(frame) and self._detector().find(frame, self._roi()))
+
     def run(self):
+        hwnd = getattr(self.hwnd, "hwnd", None)
+        try:
+            frame = self.executor.nullable_frame()
+            if frame is None or not self.can_input_in_foreground(hwnd):
+                return
+            if not self._lock_visible(frame):
+                self._stalled_frame = None
+                return
+            sample = self._track_sample(frame)
+            if matches_window_sample(self._stalled_frame, hwnd, sample) or not self.can_input_in_foreground(hwnd):
+                return
+            self._stalled_frame = None
+            self._unlock_chest(hwnd)
+        except CaptureException as error:
+            self.logger.warning(f"Capture interrupted: {error}")
+
+    def _unlock_chest(self, hwnd):
         budget = float(self.config.get("_单次运行时长上限(秒)", 25.0))
         interval = max(0.02, float(self.config.get("_检测间隔(秒)", 0.08)))
 
-        for frame in self.loop(budget, raise_if_time_out=False):
-            if frame is None:
+        try:
+            for frame in self.loop(budget, raise_if_time_out=False):
+                if not self.can_input_in_foreground(hwnd):
+                    return
+                if frame is not None:
+                    self._step(frame, hwnd)
+                    if self._state in (self.WAIT_TREASURE, self.FINISHED):
+                        break
                 self.sleep(interval)
-                continue
+            else:
+                self.logger.warning("Treasure unlock attempt timed out")
+        finally:
+            self._reset()
+        frame = self.executor.nullable_frame()
+        if frame is not None and self.can_input_in_foreground(hwnd):
+            self._stalled_frame = (hwnd, self._track_sample(frame).copy())
 
-            self._step(frame)
-
-            if self._state == self.FINISHED:
-                self._reset()
-                return
-            if self._state == self.WAIT_TREASURE:
-                # 没有宝箱就别占着触发任务的时间片
-                return
-            self.sleep(interval)
-
-    def _step(self, frame):
+    def _step(self, frame, hwnd):
         if self._state == self.CALIBRATING_BANDS:
             self._step_calibrate(frame)
         elif self._state == self.UNLOCKING:
-            self._step_unlock(frame)
+            self._step_unlock(frame, hwnd)
         elif self._state == self.COMPLETION_CHECK:
             self._step_completion(frame)
         else:
@@ -126,12 +159,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
     # ── WAIT_TREASURE ───────────────────────────────────────
 
     def _step_wait(self, frame):
-        if not self.find_one(
-            feature=FeatureList.treasure_icon,
-            frame=frame,
-            horizontal_variance=0.01,
-            vertical_variance=0.01,
-        ):
+        if not self._lock_visible(frame):
             return
         self.log_info("检测到宝箱，进入条带校准阶段", notify=True)
         self._state = self.CALIBRATING_BANDS
@@ -174,7 +202,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
         if not previous or len(previous) != len(current):
             return False
         tolerance = self._tolerance()
-        for before, after in zip(previous, current):
+        for before, after in zip(previous, current, strict=True):
             if abs(before.y - after.y) > tolerance:
                 return False
             if abs(before.height - after.height) > tolerance:
@@ -185,20 +213,19 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
 
     # ── UNLOCKING ───────────────────────────────────────────
 
-    def _step_unlock(self, frame):
+    def _step_unlock(self, frame, hwnd):
         if not self._active_bands:
             self._enter_completion_check()
             return
 
-        key = self.find_one(feature=FeatureList.treasure_key_icon, frame=frame, box=self._key_box())
+        key = self._find_treasure_key(frame)
         if key is None:
             self._draw()
             if self._key_missing_since is None:
                 self._key_missing_since = self.active_time()
             elif self.active_time() - self._key_missing_since > float(self.config.get("_钥匙丢失超时(秒)", 3.0)):
                 # 钥匙长时间不见：可能是已完成，也可能是界面关了
-                if not self.find_one(feature=FeatureList.treasure_icon, frame=frame,
-                                     horizontal_variance=0.01, vertical_variance=0.01):
+                if not self._find_treasure_icon(frame):
                     self.log_info("开锁界面已关闭，回到等待宝箱")
                     self._reset()
                 else:
@@ -212,10 +239,13 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
         if band is None:
             return  # 钥匙正停在两条带之间的缝隙，等它继续移动
 
-        self._click_band(band)
+        self._click_band(band, hwnd)
 
-    def _click_band(self, band: Box):
+    def _click_band(self, band: Box, hwnd):
         """点击条带，并用「稳定消失」确认生效。"""
+        frame = self.executor.nullable_frame()
+        if frame is None or not self._find_treasure_icon(frame) or not self.can_input_in_foreground(hwnd):
+            return
         self.click(band)
         # 预期结果：条带消失。判据本身只关心「还在不在」，
         # 点击目标由 band 提供（已点过，这里只用于取帧判定）。
@@ -280,12 +310,7 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
 
         # 条带是主判据；宝箱 UI 只作为「已退出开锁界面」的辅助信号。
         # 它不能反过来阻塞结束，否则图标常驻时会永远卡在完成确认里。
-        icon_gone = not self.find_one(
-            feature=FeatureList.treasure_icon,
-            frame=frame,
-            horizontal_variance=0.01,
-            vertical_variance=0.01,
-        )
+        icon_gone = not self._find_treasure_icon(frame)
         if icon_gone or clean >= needed * 2:
             self.log_info("宝箱开锁完成", notify=True)
             self._state = self.FINISHED
@@ -298,6 +323,22 @@ class TreasureUnlockTask(BaseGameTask, TriggerTask):
         return self._detector().presence(frame, band) >= threshold
 
     # ── 工具 ────────────────────────────────────────────────
+
+    def _find_treasure_icon(self, frame):
+        return self.find_one(
+            feature=FeatureList.treasure_icon,
+            frame=frame,
+            horizontal_variance=0.01,
+            vertical_variance=0.01,
+        )
+
+    def _find_treasure_key(self, frame):
+        return self.find_one(feature=FeatureList.treasure_key_icon, frame=frame, box=self._key_box())
+
+    def _reset_detection_cache(self):
+        self._roi_cache = None
+        self._key_box_cache = None
+        self._detector_cache = None
 
     def _reset(self):
         self._state = self.WAIT_TREASURE

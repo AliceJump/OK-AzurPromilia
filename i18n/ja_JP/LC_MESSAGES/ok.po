@@ -21,12 +21,6 @@ msgstr "現在のアカウント設定に変更はありません"
 msgid "该任务暂无可编辑配置项"
 msgstr "このタスクには編集可能な設定がありません"
 
-msgid "基础配置"
-msgstr "基本設定"
-
-msgid "键位配置"
-msgstr "キー設定"
-
 msgid "截图测试"
 msgstr "スクリーンショットテスト"
 
@@ -39,9 +33,6 @@ msgstr "1行にアカウント名を1つ、パスワード不要"
 msgid "配置默认隐藏，选择后展开对应配置项。"
 msgstr "設定は既定で非表示です。選択すると展開されます。"
 
-msgid "其他配置"
-msgstr "その他の設定"
-
 msgid "清空当前任务覆盖"
 msgstr "現在のタスク上書きをクリア"
 
@@ -53,9 +44,6 @@ msgstr "先にアカウントを選択してください"
 
 msgid "请先选择账号与任务"
 msgstr "先にアカウントとタスクを選択してください"
-
-msgid "全局配置"
-msgstr "グローバル設定"
 
 msgid "任务"
 msgstr "タスク"
@@ -77,9 +65,6 @@ msgstr "上書きをクリアしました：{account} / {task}"
 
 msgid "已清空账号全部覆盖：{account}"
 msgstr "アカウントの全上書きをクリアしました：{account}"
-
-msgid "游戏内快捷键配置"
-msgstr "ゲーム内ホットキー設定"
 
 msgid "账号"
 msgstr "アカウント"
@@ -105,26 +90,8 @@ msgstr "アカウントタスク上書き操作"
 msgid "账号任务选择"
 msgstr "アカウントタスク選択"
 
-msgid "主界面单次动作后延迟"
-msgstr "メイン画面の単一動作後遅延"
-
 msgid "状态"
 msgstr "状態"
-
-msgid "Backpack Key"
-msgstr "バックパックキー"
-
-msgid "Interact Key"
-msgstr "インタラクトキー"
-
-msgid "Jump Key"
-msgstr "ジャンプキー"
-
-msgid "Map Key"
-msgstr "マップキー"
-
-msgid "SingleActionWithDelay"
-msgstr "SingleActionWithDelay"
 
 msgid "跳剧情"
 msgstr "ダイアログをスキップ"
@@ -142,8 +109,13 @@ msgstr ""
 msgid "宝箱开锁"
 msgstr "宝箱開錠"
 
-msgid "宝箱开锁触发式任务：校准颜色条带后按钥匙位置逐个点击开锁。"
-msgstr "宝箱開錠のトリガータスク：カラーバンドを校正し、鍵の位置に合わせて順番にクリックして開錠します。"
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "检测到开锁界面时，自动校准颜色条带并开锁。"
+msgstr "解錠画面を検出すると、カラーバーの位置を調整して宝箱を開けます。"
+
+#: src/tasks/trigger/treasure_unlock_task.py
+msgid "画调试框"
+msgstr "デバッグ枠を表示"
 
 msgid "家园每日"
 msgstr "ホームデイリー"
@@ -174,15 +146,366 @@ msgid "每日收菜"
 msgstr "デイリー報酬受け取り"
 
 msgid "执行每日收菜：邮件、惊喜盒子、日常/周常活跃、大月卡"
-msgstr ""
-"デイリー報酬受け取りを実行：メール、サプライズボックス、デイリー/ウィークリー"
-"活躍度、月間カード"
+msgstr "デイリー報酬受け取りを実行：メール、サプライズボックス、デイリー/ウィークリー活躍度、月間カード"
 
 msgid "委托每日"
 msgstr "依頼デイリー"
 
 msgid "执行委托每日：消耗体力刷选定的每日委托（需先解锁自动战斗）"
-msgstr ""
-"依頼デイリーを実行：体力を消費して選択したデイリー依頼を周回（先にオートバトル"
-"の解放が必要）"
+msgstr "依頼デイリーを実行：体力を消費して選択したデイリー依頼を周回（先にオートバトルの解放が必要）"
 
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "自动音游"
+msgstr "リズムゲーム自動演奏"
+
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "检测到音游界面时，自动演奏当前曲目。"
+msgstr "リズムゲームの画面を検出すると、現在の曲を自動で演奏します。"
+
+#: src/tasks/trigger/auto_rhythm_task.py
+msgid "输入延迟 (ms)"
+msgstr "入力遅延 (ms)"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "自动冲刺"
+msgstr "自動ダッシュ"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "按住 Shift 半秒后自动冲刺，松开即停止。"
+msgstr "Shift を半秒間押し続けるとダッシュを開始し、離すと停止します。"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "快速奔跑角色数量"
+msgstr "ダッシュに参加する人数"
+
+#: src/tasks/trigger/auto_sprint_task.py
+msgid "1 人时只冲刺，2–3 人时按队伍顺序切人冲刺。"
+msgstr "1 人のときはダッシュを繰り返し、2～3 人のときは編成順にキャラクターを切り替えてダッシュします。"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "自动拾取"
+msgstr "自動採取"
+
+#: src/tasks/trigger/auto_pickup_task.py
+msgid "检测到可拾取提示时自动连按 F，直到提示消失。"
+msgstr "採取アイコンを検出した際、消えるまで自動的に F キーを連打します。"
+
+#: src/gui/character_tab.py
+msgid "角色管理"
+msgstr "キャラクター管理"
+
+#: src/gui/character_tab.py
+msgid "当前队伍"
+msgstr "現在の編成"
+
+#: src/gui/character_tab.py
+msgid "截图"
+msgstr "撮影"
+
+#: src/gui/character_tab.py
+msgid "槽位 {number}"
+msgstr "編成枠 {number}"
+
+#: src/gui/character_tab.py
+msgid "角色"
+msgstr "キャラクター"
+
+#: src/tasks/daily/daily_summary.py
+msgid "未知"
+msgstr "不明"
+
+#: src/gui/character_tab.py
+msgid "置信度 {score}"
+msgstr "一致度 {score}"
+
+#: src/gui/character_tab.py
+msgid "编辑"
+msgstr "編集"
+
+#: src/gui/character_tab.py
+msgid "保存"
+msgstr "保存"
+
+#: src/gui/character_tab.py
+msgid "全部模板"
+msgstr "すべてのテンプレート"
+
+#: src/gui/character_tab.py
+msgid "头像"
+msgstr "アイコン"
+
+#: src/gui/character_tab.py
+msgid "角色名"
+msgstr "キャラクター名"
+
+#: src/gui/character_tab.py
+msgid "模板名"
+msgstr "テンプレート名"
+
+#: src/gui/character_tab.py
+msgid "删除"
+msgstr "削除"
+
+#: src/gui/character_tab.py
+msgid "读写角色模板失败。{error}"
+msgstr "キャラクターテンプレートを読み書きできませんでした。{error}"
+
+#: src/gui/character_tab.py
+msgid "请先连接游戏窗口，再截图。"
+msgstr "ゲームウィンドウに接続してから撮影してください。"
+
+#: src/gui/character_tab.py
+msgid "正在截取队伍头像…"
+msgstr "編成アイコンを撮影中…"
+
+#: src/gui/character_tab.py
+msgid "请在游戏中显示队伍头像后再截图。"
+msgstr "ゲーム内に編成アイコンを表示してから撮影してください。"
+
+#: src/gui/character_tab.py
+msgid "截图失败。{error}"
+msgstr "撮影に失敗しました。{error}"
+
+#: src/tasks/onetime/daily_task.py
+msgid "任务结束后将执行情况写入 {folder}"
+msgstr "タスクの終了時に実行結果を {folder} に保存します。"
+
+#: src/char/base_char.py
+msgid "默认"
+msgstr "デフォルト"
+
+#: src/char/starborn.py
+msgid "星临者"
+msgstr "星臨者"
+
+#: src/char/abby.py
+msgid "阿比"
+msgstr "アビィ"
+
+#: src/char/anais.py
+msgid "艾妮丝"
+msgstr "アニス"
+
+#: src/char/cathbelle.py
+msgid "姬瑟贝露"
+msgstr "キャスベル"
+
+#: src/char/faridah.py
+msgid "法兰塔"
+msgstr "ファランタ"
+
+#: src/char/han_youyou.py
+msgid "寒悠悠"
+msgstr "寒悠悠"
+
+#: src/char/katalua.py
+msgid "卡塔露"
+msgstr "カタル"
+
+#: src/char/lan_xiangzi.py
+msgid "兰香子"
+msgstr "蘭香子"
+
+#: src/char/lily.py
+msgid "莉莉"
+msgstr "リリィ"
+
+#: src/char/luruka.py
+msgid "璐璐卡"
+msgstr "ルルカ"
+
+#: src/char/maple.py
+msgid "枫糖"
+msgstr "メイプル"
+
+#: src/char/metsa.py
+msgid "米砂"
+msgstr "メーツァ"
+
+#: src/char/minamoto_chiyo.py
+msgid "源千代"
+msgstr "源千代"
+
+#: src/char/mitty.py
+msgid "米蒂"
+msgstr "ミィティ"
+
+#: src/char/morwyn.py
+msgid "末音"
+msgstr "モーレン"
+
+#: src/char/nono.py
+msgid "诺诺"
+msgstr "ノノ"
+
+#: src/char/peipei.py
+msgid "佩佩"
+msgstr "ペイペイ"
+
+#: src/char/pengpeng.py
+msgid "芃芃"
+msgstr "ポンポン"
+
+#: src/char/ruby.py
+msgid "红宝石"
+msgstr "ルビーナ"
+
+#: src/char/shalle.py
+msgid "夏儿"
+msgstr "シャル"
+
+#: src/char/symphoria.py
+msgid "西芙莉雅"
+msgstr "シンフォーリア"
+
+#: src/char/terara.py
+msgid "忒拉拉"
+msgstr "テララ"
+
+#: src/char/tushan_xiaoyu.py
+msgid "涂山小玉"
+msgstr "塗山小玉"
+
+#: src/core/game_window.py
+msgid "无法将游戏窗口置于前台，已取消截图。"
+msgstr "ゲームウィンドウを最前面に表示できなかったため、撮影を中止しました。"
+
+#: src/core/game_window.py
+msgid "截图时游戏窗口已失去焦点，请重试。"
+msgstr "撮影中にゲームウィンドウからフォーカスが外れました。もう一度お試しください。"
+
+#: src/core/game_window.py
+msgid "未能获取游戏画面，请重试。"
+msgstr "ゲーム画面を取得できませんでした。もう一度お試しください。"
+
+#: src/tasks/test/test_screenshot_task.py
+msgid "已截图"
+msgstr "スクリーンショットを撮影しました"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "自动战斗"
+msgstr "自動戦闘"
+
+#: src/tasks/trigger/auto_combat_task.py
+msgid "检测到进入战斗时自动战斗。"
+msgstr "戦闘に入ったことを検出すると自動で戦闘します。"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动挖矿"
+msgstr "自動採掘"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可挖矿的资源后按一次 F，等待交互提示变化。"
+msgstr "採掘できる資源の選択を確認してから F を一度押し、操作の表示が変わるまで待ちます。"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "自动砍树"
+msgstr "自動伐採"
+
+#: src/tasks/trigger/tool_gathering_task.py
+msgid "确认选中了可砍伐的树木后按一次 F，等待交互提示变化。"
+msgstr "伐採できる木の選択を確認してから F を一度押し、操作の表示が変わるまで待ちます。"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "选择委托"
+msgstr "依頼を選択"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-基础材料"
+msgstr "デイリー依頼 - 基本素材"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-首领挑战"
+msgstr "デイリー依頼 - ボス挑戦"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "每日委托-武备获取"
+msgstr "デイリー依頼 - 装備獲得"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "银光闪闪"
+msgstr "銀の輝き"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "结晶萃取"
+msgstr "結晶抽出"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "千锤百炼"
+msgstr "千錘百錬"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "无惧之战砧"
+msgstr "恐れなき戦場"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "凋零的挽歌"
+msgstr "凋落の挽歌"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "温和的雷鸣"
+msgstr "穏やかな雷鳴"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "深巢梦魇"
+msgstr "深巣の悪夢"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "林间幻梦"
+msgstr "森に舞う幻夢"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "吞噬之渊"
+msgstr "貪食の深淵"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "焚灼之域"
+msgstr "灼熱の領域"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "苍雷之卫"
+msgstr "蒼雷の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "烈炎之佑"
+msgstr "烈炎の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "常青之庇"
+msgstr "常青の庇護"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "湍流之守"
+msgstr "急流の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "丘薮之陲"
+msgstr "丘陵の辺境"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "长风之护"
+msgstr "大気の護り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "厚岩之盾"
+msgstr "厚岩の重盾"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "严寒之屏"
+msgstr "厳寒の壁"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "日月之捍"
+msgstr "日月の守り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "急炽之御"
+msgstr "急熾の守り"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "使用游戏内自动战斗"
+msgstr "ゲーム内の自動戦闘を使用"
+
+#: src/tasks/onetime/commission_daily_task.py
+msgid "关闭时由脚本战斗，通关后开启游戏内自动战斗领取奖励。"
+msgstr "オフの場合はスクリプトで戦闘し、クリア後にゲーム内の自動戦闘をオンにして報酬を受け取ります。"
